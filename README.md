@@ -27,7 +27,11 @@ an optional bootstrapped confidence interval (Section 3.2) +
 the effect of a binary exposure on an outcome by inverse probability
 weighting, with stabilized or unstabilized weights from a propensity
 score model on a minimal adjustment set, a weighted marginal structural
-model, and an optional bootstrapped confidence interval (Section 3.1)
+model, and an optional bootstrapped confidence interval (Section 3.1) +
+`dag_paths_table()`, which lists every path between two variables in a
+DAG as a *gt* table, marking each path as open or closed either without
+adjustment or after conditioning on an adjustment set, with open paths
+highlighted
 
 ## Installation
 
@@ -123,6 +127,34 @@ ipw_bin <- emit_ipw_script(dag_gcomp, outcome_column = "Y_bin",
                            is_binary_outcome = TRUE)
 eval(parse(text = ipw_bin))
 exp(ipw_estimate)  # marginal odds ratio
+```
+
+## Paths Table Example
+
+``` r
+library(dagwood)
+library(dagitty)
+
+# A DAG with a confounder (Z), a mediator (M), and a collider (C)
+dag_paths <- dagitty("dag {
+  X [exposure]
+  Y [outcome]
+
+  Z -> X
+  Z -> Y
+  X -> M -> Y
+  X -> C <- Y
+}")
+
+# Open paths without an adjustment set: the backdoor path X <- Z -> Y is open
+dag_paths_table(dag_paths)
+
+# Open paths with the minimal adjustment set ({Z}): only the causal path is open
+dag_paths_table(dag_paths, adjusted = TRUE)
+
+# Open paths with a chosen adjustment set: conditioning on the collider C
+# opens X -> C <- Y, and conditioning on the mediator M closes X -> M -> Y
+dag_paths_table(dag_paths, adjustment_set = c("Z", "M", "C"))
 ```
 
 ## Extended Workflow

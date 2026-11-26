@@ -1,9 +1,10 @@
 #' @description
 #' Draws causal directed acyclic graphs (DAGs) and generates R scripts that
 #' simulate synthetic data from them and estimate causal effects by
-#' G-computation and inverse probability weighting (IPW). The main functions
-#' are [plot_dag_custom()], [dag_to_sim_script()],
-#' [emit_gcomputation_script()], and [emit_ipw_script()].
+#' G-computation and inverse probability weighting (IPW), and tabulate the
+#' open and closed paths between variables. The main functions are
+#' [plot_dag_custom()], [dag_to_sim_script()], [emit_gcomputation_script()],
+#' [emit_ipw_script()], and [dag_paths_table()].
 #'
 #' @references
 #' Bendixen T, Purzycki BG (2026). *The Data Analyst's Guide to Cause and

@@ -8,7 +8,8 @@ Description: Draws causal directed acyclic graphs (DAGs) with observed
     variables as plain letters and latent variables as circled letters,
     generates executable R scripts that simulate synthetic data from a DAG,
     and generates R scripts that estimate causal effects by G-computation
-    and inverse probability weighting,
+    and inverse probability weighting, and tabulates open and closed paths
+    between variables with and without adjustment,
     following the conventions of Bendixen and Purzycki (2026) "The Data
     Analyst's Guide to Cause and Effect" (companion website
     <https://theissbendixen.com/dag-book/>) and McElreath (2020)
@@ -20,7 +21,8 @@ Depends:
 Imports:
     dagitty,
     ggdag,
-    ggplot2 (>= 3.5.0)
+    ggplot2 (>= 3.5.0),
+    gt
 Suggests:
     boot,
     testthat (>= 3.0.0)

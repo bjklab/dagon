@@ -846,3 +846,177 @@ emit_ipw_script <- function(dag,
 
   paste(lines, collapse = "\n")
 }
+
+
+# ------------------------------------------------------------------------------
+# Function 5: Tabulate open and closed paths between two variables in a DAG
+# ------------------------------------------------------------------------------
+#' Tabulate Open and Closed Paths in a DAG as a 'gt' Table
+#'
+#' Lists every path between two variables in a DAG, ignoring edge direction,
+#' and marks each path as open or closed, either without adjustment or after
+#' conditioning on an adjustment set. Open paths are highlighted in red
+#' italics. Paths are found with [dagitty::paths()], and the table is built
+#' with the 'gt' package.
+#'
+#' Without adjustment, a path is open unless it passes through a collider. With
+#' adjustment, conditioning on a variable closes the paths that pass through it
+#' as a non-collider, and opens paths through colliders that are in the
+#' adjustment set or have a descendant in it. A good adjustment set leaves the
+#' causal (directed) paths from `from` to `to` open and closes every backdoor
+#' path.
+#'
+#' @param dag A `dagitty` object, or a character string specifying a DAG in
+#'   dagitty syntax.
+#' @param from Character string naming the variable that paths start from,
+#'   usually the exposure. If `NULL`, the first variable marked `[exposure]` in
+#'   the DAG is used.
+#' @param to Character string naming the variable that paths end at, usually
+#'   the outcome. If `NULL`, the first variable marked `[outcome]` in the DAG
+#'   is used.
+#' @param adjusted Logical. If `FALSE` (the default), paths are shown without
+#'   adjustment. If `TRUE`, paths are shown after conditioning on
+#'   `adjustment_set`.
+#' @param adjustment_set Character vector of variables to condition on. Used
+#'   only when `adjusted = TRUE`; supplying it sets `adjusted = TRUE`. If
+#'   `NULL` with `adjusted = TRUE`, the first minimal adjustment set from
+#'   [dagitty::adjustmentSets()] is used.
+#' @param path_label Column label for the paths column, which may use Markdown.
+#'   If `NULL`, it is `"Paths <from> -> <to>"`.
+#'
+#' @references
+#' Bendixen T, Purzycki BG (2026). *The Data Analyst's Guide to Cause and
+#' Effect*, 1st edition. Sage.
+#' Companion website: <https://theissbendixen.com/dag-book/>
+#'
+#' McElreath R (2020). *Statistical Rethinking: A Bayesian Course with Examples
+#' in R and Stan*, 2nd edition. Chapman and Hall/CRC.
+#' \doi{10.1201/9780429029608}.
+#' Companion R package 'rethinking': <https://github.com/rmcelreath/rethinking>
+#'
+#' @return A `gt_tbl` object with columns `paths` and `open` (labelled
+#'   "Status", with values `"Open"` or `"Closed"`), and a source note stating
+#'   the adjustment set used.
+#'
+#' @seealso [emit_gcomputation_script()] and [emit_ipw_script()], which adjust
+#'   for the same minimal adjustment set.
+#'
+#' @examples
+#' dag <- dagitty::dagitty("dag {
+#'   X [exposure]
+#'   Y [outcome]
+#'
+#'   Z -> X
+#'   Z -> Y
+#'   X -> M -> Y
+#'   X -> C <- Y
+#' }")
+#'
+#' # Open paths without adjustment: the backdoor path through Z is open
+#' dag_paths_table(dag)
+#'
+#' # Paths after adjusting for the minimal adjustment set ({Z})
+#' dag_paths_table(dag, adjusted = TRUE)
+#'
+#' # Paths after adjusting for a chosen set: conditioning on the collider C
+#' # opens a path, and conditioning on the mediator M closes a causal path
+#' dag_paths_table(dag, adjustment_set = c("Z", "M", "C"))
+#'
+#' # Custom variables and column label
+#' dag_paths_table(dag, from = "Z", to = "Y",
+#'                 path_label = gt::md("**Paths** Z to Y"))
+#'
+#' @importFrom gt gt cols_label tab_style cell_text cells_body opt_row_striping
+#'   tab_source_note md
+#' @export
+dag_paths_table <- function(dag,
+                            from = NULL,
+                            to = NULL,
+                            adjusted = FALSE,
+                            adjustment_set = NULL,
+                            path_label = NULL) {
+
+  dag <- as_dagitty(dag)
+  is_name <- function(x) is.character(x) && length(x) == 1 && !is.na(x) && nzchar(x)
+
+  if (!is.logical(adjusted) || length(adjusted) != 1 || is.na(adjusted)) {
+    stop("`adjusted` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is.null(adjustment_set)) {
+    if (!is.character(adjustment_set) || anyNA(adjustment_set)) {
+      stop("`adjustment_set` must be a character vector.", call. = FALSE)
+    }
+    adjusted <- TRUE
+  }
+
+  # Determine the variables the paths connect
+  if (is.null(from)) from <- dagitty::exposures(dag)[1]
+  if (is.null(to))   to   <- dagitty::outcomes(dag)[1]
+  if (!is_name(from)) {
+    stop("Please specify `from` or declare an exposure in the DAG.", call. = FALSE)
+  }
+  if (!is_name(to)) {
+    stop("Please specify `to` or declare an outcome in the DAG.", call. = FALSE)
+  }
+  if (identical(from, to)) {
+    stop("`from` and `to` must be different variables.", call. = FALSE)
+  }
+  missing_vars <- setdiff(c(from, to, adjustment_set), names(dag))
+  if (length(missing_vars) > 0) {
+    stop("Not found in DAG: ", paste(missing_vars, collapse = ", "), call. = FALSE)
+  }
+
+  # Choose the conditioning set
+  if (!adjusted) {
+    z <- NULL
+    note <- "Unadjusted (no variables conditioned on)."
+  } else if (!is.null(adjustment_set)) {
+    z <- unique(adjustment_set)
+    note <- if (length(z) > 0) {
+      paste0("Adjusted for: ", paste(z, collapse = ", "), ".")
+    } else {
+      "Adjusted for: (empty set)."
+    }
+  } else {
+    adj_sets <- dagitty::adjustmentSets(dag, exposure = from, outcome = to,
+                                        type = "minimal")
+    adj_sets <- lapply(adj_sets, function(s) as.character(unlist(s)))
+    if (length(adj_sets) == 0) {
+      warning("No valid adjustment set exists for the effect of ", from,
+              " on ", to, " in this DAG; showing unadjusted paths.", call. = FALSE)
+      z <- NULL
+      note <- paste("Unadjusted: no valid adjustment set exists",
+                    "(the effect is not identifiable by adjustment).")
+    } else {
+      z <- adj_sets[[1]]
+      note <- if (length(z) > 0) {
+        paste0("Adjusted for minimal adjustment set: ", paste(z, collapse = ", "), ".")
+      } else {
+        "Adjusted for minimal adjustment set: (none needed)."
+      }
+    }
+  }
+  if (length(z) == 0) z <- NULL
+
+  # List paths and their status
+  p <- dagitty::paths(dag, from = from, to = to, Z = z, directed = FALSE)
+  path_df <- data.frame(
+    paths = as.character(unlist(p$paths)),
+    open  = ifelse(as.logical(unlist(p$open)), "Open", "Closed"),
+    stringsAsFactors = FALSE
+  )
+
+  if (is.null(path_label)) {
+    path_label <- md(sprintf("Paths %s -> %s", from, to))
+  }
+
+  gt(path_df) |>
+    cols_label(paths = path_label, open = "Status") |>
+    tab_style(
+      style = list(cell_text(style = "italic", color = "red")),
+      locations = cells_body(columns = "open",
+                             rows = which(path_df$open == "Open"))
+    ) |>
+    opt_row_striping() |>
+    tab_source_note(note)
+}

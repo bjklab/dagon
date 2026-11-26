@@ -1,0 +1,8 @@
+^LICENSE\.md$
+^README\.Rmd$
+^\.git$
+^\.gitignore$
+^.*\.Rproj$
+^\.Rproj\.user$
+^.*\.tar\.gz$
+^.*\.Rcheck$
