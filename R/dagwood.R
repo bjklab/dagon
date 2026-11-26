@@ -1,0 +1,848 @@
+# ==============================================================================
+# Causal DAG Visualization and Simulation
+# Based on dagitty, ggdag, and "The Data Analyst's Guide to Cause and Effect"
+# ==============================================================================
+
+
+# ------------------------------------------------------------------------------
+# Internal helper: coerce input to a dagitty object
+# ------------------------------------------------------------------------------
+as_dagitty <- function(dag) {
+  if (inherits(dag, "dagitty")) {
+    return(dag)
+  }
+  if (is.character(dag) && length(dag) == 1) {
+    return(dagitty::dagitty(dag))
+  }
+  stop("`dag` must be a `dagitty` object or a single character string ",
+       "specifying a DAG.", call. = FALSE)
+}
+
+
+# ------------------------------------------------------------------------------
+# Internal helper: shared setup for the effect-estimation script generators
+# ------------------------------------------------------------------------------
+# Validates arguments, resolves the exposure and outcome, and finds a minimal
+# adjustment set. Returns the resolved names, the adjustment variables, and
+# header comment lines for the generated script.
+prepare_estimation <- function(dag, exposure, outcome, outcome_column,
+                               is_binary_outcome, include_bootstrap,
+                               n_bootstrap, set_label) {
+
+  dag <- as_dagitty(dag)
+
+  is_flag <- function(x) is.logical(x) && length(x) == 1 && !is.na(x)
+  is_name <- function(x) is.character(x) && length(x) == 1 && !is.na(x) && nzchar(x)
+
+  if (!is_flag(is_binary_outcome)) {
+    stop("`is_binary_outcome` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is_flag(include_bootstrap)) {
+    stop("`include_bootstrap` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is.numeric(n_bootstrap) || length(n_bootstrap) != 1 || is.na(n_bootstrap) ||
+      n_bootstrap < 1 || n_bootstrap %% 1 != 0) {
+    stop("`n_bootstrap` must be a single positive whole number.", call. = FALSE)
+  }
+
+  # Determine exposure and outcome
+  if (is.null(exposure)) exposure <- dagitty::exposures(dag)[1]
+  if (is.null(outcome))  outcome  <- dagitty::outcomes(dag)[1]
+
+  if (!is_name(exposure)) {
+    stop("Please specify `exposure` or declare it in the DAG.", call. = FALSE)
+  }
+  if (!is_name(outcome)) {
+    stop("Please specify `outcome` or declare it in the DAG.", call. = FALSE)
+  }
+  missing_vars <- setdiff(c(exposure, outcome), names(dag))
+  if (length(missing_vars) > 0) {
+    stop("Not found in DAG: ", paste(missing_vars, collapse = ", "), call. = FALSE)
+  }
+  if (is.null(outcome_column)) outcome_column <- outcome
+  if (!is_name(outcome_column)) {
+    stop("`outcome_column` must be a single character string.", call. = FALSE)
+  }
+
+  # Get minimal adjustment sets from dagitty
+  adj_sets <- dagitty::adjustmentSets(dag, exposure = exposure,
+                                      outcome = outcome, type = "minimal")
+  adj_sets <- lapply(adj_sets, function(s) as.character(unlist(s)))
+  identifiable <- length(adj_sets) > 0
+  adj_vars <- if (identifiable) adj_sets[[1]] else character(0)
+
+  if (!identifiable) {
+    warning("No valid adjustment set exists for the effect of ", exposure,
+            " on ", outcome, " in this DAG; the generated script does not ",
+            "adjust for confounding, so its estimate is biased.", call. = FALSE)
+  }
+
+  adj_text <- if (!identifiable) {
+    "(None valid: the effect is not identifiable by adjustment; estimate is confounded)"
+  } else if (length(adj_vars) > 0) {
+    paste(adj_vars, collapse = ", ")
+  } else {
+    "(None needed)"
+  }
+
+  header <- c(
+    sprintf("# Focal Exposure: %s | Focal Outcome: %s", exposure, outcome),
+    sprintf("# %s: %s", set_label, adj_text)
+  )
+  if (length(adj_sets) > 1) {
+    alt <- vapply(adj_sets[-1], function(s) {
+      if (length(s) > 0) paste(s, collapse = ", ") else "(empty set)"
+    }, character(1))
+    header <- c(header, sprintf("# Alternative %s: %s", set_label, alt))
+  }
+
+  list(exposure = exposure, outcome = outcome, outcome_column = outcome_column,
+       adj_vars = adj_vars, header = header)
+}
+
+
+# ------------------------------------------------------------------------------
+# Function 1: Plot a DAG with plain observed letters and circled unobserved nodes
+# ------------------------------------------------------------------------------
+#' Plot DAG with Observed Letters and Circled Latent Nodes
+#'
+#' Draws a causal directed acyclic graph (DAG) in the style of
+#' "The Data Analyst's Guide to Cause and Effect": observed variables are shown
+#' as plain bold letters, and unobserved (latent) variables are shown as bold
+#' letters enclosed in an open circle. Axes, grid lines, and other chart
+#' decoration are removed, leaving a blank white background.
+#'
+#' @param dag An object of class `dagitty`, or a character string specifying a
+#'   DAG in dagitty syntax (e.g. `"dag { X -> Y }"`). Latent variables are
+#'   declared with the `[latent]` attribute (e.g. `"dag { U [latent]; U -> X }"`).
+#' @param layout Character string specifying the layout algorithm passed to
+#'   [ggdag::tidy_dagitty()] (e.g. `"auto"`, `"circle"`, `"sugiyama"`). If the
+#'   DAG already has coordinates, they are used.
+#' @param node_size Numeric. Size of the circle drawn for unobserved (latent)
+#'   nodes.
+#' @param text_size Numeric. Font size for node labels.
+#'
+#' @references
+#' Bendixen T, Purzycki BG (2026). *The Data Analyst's Guide to Cause and
+#' Effect*, 1st edition. Sage.
+#' Companion website: <https://theissbendixen.com/dag-book/>
+#'
+#' McElreath R (2020). *Statistical Rethinking: A Bayesian Course with Examples
+#' in R and Stan*, 2nd edition. Chapman and Hall/CRC.
+#' \doi{10.1201/9780429029608}.
+#' Companion R package 'rethinking': <https://github.com/rmcelreath/rethinking>
+#'
+#' @return A `ggplot` object displaying the DAG on a blank white background.
+#'
+#' @examples
+#' # 1. Define DAG with dagitty syntax (declaring U as unobserved/latent)
+#' dag_example <- dagitty::dagitty("dag {
+#'   U [latent]
+#'   X [exposure]
+#'   Y [outcome]
+#'
+#'   U -> X
+#'   U -> Y
+#'   X -> Y
+#' }")
+#'
+#' # 2. Plot the DAG:
+#' # - Blank white background
+#' # - X and Y shown as plain letters
+#' # - U shown as a circled letter
+#' p <- plot_dag_custom(dag_example)
+#' print(p)
+#'
+#' # A DAG can also be supplied as a string
+#' plot_dag_custom("dag { A -> B -> C; A -> C }", layout = "circle")
+#'
+#' @importFrom ggplot2 ggplot aes geom_point geom_text geom_label unit theme
+#'   element_rect .data
+#' @export
+plot_dag_custom <- function(dag,
+                            layout = "auto",
+                            node_size = 9,
+                            text_size = 4.5) {
+
+  # Ensure the input is a valid dagitty object
+  dag <- as_dagitty(dag)
+
+  # Identify latent (unobserved) variables from dagitty
+  latent_vars <- dagitty::latents(dag)
+
+  # Convert dagitty object into a tidy_dagitty data structure
+  td <- ggdag::tidy_dagitty(dag, layout = layout)
+  td_data <- as.data.frame(td$data)
+
+  # Extract distinct node coordinates and annotate latent status
+  node_df <- unique(td_data[!is.na(td_data$name), c("name", "x", "y")])
+  node_df$is_latent <- node_df$name %in% latent_vars
+
+  # Separate observed and unobserved (latent) subsets
+  observed_nodes <- node_df[!node_df$is_latent, , drop = FALSE]
+  latent_nodes   <- node_df[node_df$is_latent, , drop = FALSE]
+
+  # Build ggplot DAG
+  p <- ggplot(td_data, aes(x = .data$x, y = .data$y,
+                           xend = .data$xend, yend = .data$yend)) +
+    # Draw directed causal edges with arrows
+    ggdag::geom_dag_edges() +
+
+    # Unobserved / latent nodes: Draw an open circle border with a white fill
+    geom_point(
+      data = latent_nodes,
+      aes(x = .data$x, y = .data$y),
+      shape = 21,
+      fill = "white",
+      color = "black",
+      size = node_size,
+      stroke = 1,
+      inherit.aes = FALSE
+    ) +
+    # Unobserved / latent nodes: Place letter inside the circle
+    geom_text(
+      data = latent_nodes,
+      aes(x = .data$x, y = .data$y, label = .data$name),
+      color = "black",
+      size = text_size,
+      fontface = "bold",
+      inherit.aes = FALSE
+    ) +
+
+    # Observed nodes: Plain letters on white background (no enclosing circle)
+    # geom_label with linewidth = 0 hides the box border while masking edges
+    geom_label(
+      data = observed_nodes,
+      aes(x = .data$x, y = .data$y, label = .data$name),
+      fill = "white",
+      color = "black",
+      linewidth = 0,
+      label.padding = unit(0.2, "lines"),
+      size = text_size,
+      fontface = "bold",
+      inherit.aes = FALSE
+    ) +
+
+    # Strip axes, ticks, grid lines, and set pure blank white background
+    ggdag::theme_dag() +
+    theme(
+      panel.background = element_rect(fill = "white", color = NA),
+      plot.background  = element_rect(fill = "white", color = NA)
+    )
+
+  p
+}
+
+
+# ------------------------------------------------------------------------------
+# Function 2: Generate an R script to simulate data from the DAG
+# ------------------------------------------------------------------------------
+#' Generate Simulation Script Text from a DAG
+#'
+#' Writes an executable R script that simulates synthetic data consistent with
+#' a causal DAG. Follows the conventions in "The Data Analyst's Guide to Cause
+#' and Effect" (Bendixen & Purzycki, 2026;
+#' <https://theissbendixen.com/dag-book/>), in the style of the simulations in
+#' McElreath's 'rethinking' package
+#' (<https://github.com/rmcelreath/rethinking>): variables are simulated in
+#' topological order, each causal path gets a named coefficient
+#' (`b_<parent>_<child>`), continuous variables receive additive Gaussian
+#' noise, and binary variables are drawn with [stats::rbinom()] using
+#' [stats::plogis()] as the inverse link.
+#'
+#' Outcomes are taken from variables marked `[outcome]` in the DAG; if none are
+#' marked, sink nodes (nodes with no outgoing directed edges) are treated as
+#' outcomes.
+#'
+#' @param dag A `dagitty` object, or a character string specifying a DAG in
+#'   dagitty syntax.
+#' @param n Sample size to include in the generated script (default: 1e4).
+#' @param seed Random seed to set in the generated script (default: 1747).
+#' @param binary_nodes Character vector of variable names to treat as binary.
+#' @param outcome_type One of `"both"`, `"continuous"`, or `"binary"`. Controls
+#'   how designated outcomes are simulated. With `"both"`, each outcome `Y` is
+#'   written twice: as `Y_cont` (continuous) and `Y_bin` (binary); if `Y` has
+#'   descendants in the DAG, they are simulated from `Y_cont`.
+#'
+#' @references
+#' Bendixen T, Purzycki BG (2026). *The Data Analyst's Guide to Cause and
+#' Effect*, 1st edition. Sage.
+#' Companion website: <https://theissbendixen.com/dag-book/>
+#'
+#' McElreath R (2020). *Statistical Rethinking: A Bayesian Course with Examples
+#' in R and Stan*, 2nd edition. Chapman and Hall/CRC.
+#' \doi{10.1201/9780429029608}.
+#' Companion R package 'rethinking': <https://github.com/rmcelreath/rethinking>
+#'
+#' @return A single character string containing the executable R simulation
+#'   script. Use [cat()] to print it, [writeLines()] to save it, or
+#'   `eval(parse(text = ...))` to run it; running it creates a data frame `d`.
+#'
+#' @examples
+#' # 1. Define DAG with dagitty syntax (declaring U as unobserved/latent)
+#' dag_example <- dagitty::dagitty("dag {
+#'   U [latent]
+#'   X [exposure]
+#'   Y [outcome]
+#'
+#'   U -> X
+#'   U -> Y
+#'   X -> Y
+#' }")
+#'
+#' # 2. Generate a simulation script
+#' sim_code <- dag_to_sim_script(
+#'   dag = dag_example,
+#'   n = 10000,
+#'   seed = 1747,
+#'   outcome_type = "both"
+#' )
+#'
+#' # Print the generated R script text to console
+#' cat(sim_code)
+#'
+#' # Binary nodes and smaller samples
+#' dag <- dagitty::dagitty("dag { Z -> X -> Y; Z -> Y }")
+#' script <- dag_to_sim_script(dag, n = 500, binary_nodes = "Z")
+#' cat(script)
+#'
+#' # Run the generated script in a fresh environment
+#' env <- new.env()
+#' eval(parse(text = script), envir = env)
+#' head(env$d)
+#'
+#' @export
+dag_to_sim_script <- function(dag,
+                              n = 10000,
+                              seed = 1747,
+                              binary_nodes = character(0),
+                              outcome_type = c("both", "continuous", "binary")) {
+
+  dag <- as_dagitty(dag)
+  outcome_type <- match.arg(outcome_type)
+
+  if (!is.numeric(n) || length(n) != 1 || is.na(n) || n < 1 || n %% 1 != 0) {
+    stop("`n` must be a single positive whole number.", call. = FALSE)
+  }
+  if (!is.numeric(seed) || length(seed) != 1 || is.na(seed) || seed %% 1 != 0) {
+    stop("`seed` must be a single whole number.", call. = FALSE)
+  }
+  if (!is.character(binary_nodes)) {
+    stop("`binary_nodes` must be a character vector.", call. = FALSE)
+  }
+  unknown <- setdiff(binary_nodes, names(dag))
+  if (length(unknown) > 0) {
+    warning("`binary_nodes` not found in DAG: ",
+            paste(unknown, collapse = ", "), call. = FALSE)
+  }
+
+  # Topological sorting ensures variables are simulated after their causal parents
+  topo_order <- unlist(dagitty::topologicalOrdering(dag))
+  var_order  <- names(sort(topo_order))
+
+  # Extract explicit outcomes if defined in DAG, otherwise sink nodes
+  explicit_outcomes <- dagitty::outcomes(dag)
+  if (length(explicit_outcomes) == 0) {
+    # Default to nodes with no outgoing directed edges
+    all_edges <- dagitty::edges(dag)
+    directed  <- all_edges[all_edges$e == "->", , drop = FALSE]
+    explicit_outcomes <- setdiff(var_order, as.character(directed$v))
+  }
+
+  # Build script lines
+  n_text <- if (n >= 10000 && n %% 1000 == 0) {
+    format(n, scientific = TRUE)
+  } else {
+    format(n, scientific = FALSE)
+  }
+  lines <- c(
+    "# ==========================================================================",
+    "# Synthetic Data Simulation from DAG",
+    "# Conventions from 'The Data Analyst's Guide to Cause and Effect'",
+    "# ==========================================================================",
+    "",
+    sprintf("set.seed(%s)", format(seed, scientific = FALSE)),
+    sprintf("n <- %s", n_text),
+    ""
+  )
+
+  # 1. Define causal path coefficients (b_<parent>_<child>)
+  lines <- c(lines, "# --- 1. Path Coefficients ---")
+  has_edges <- FALSE
+  for (v in var_order) {
+    parents_v <- dagitty::parents(dag, v)
+    if (length(parents_v) > 0) {
+      has_edges <- TRUE
+      for (p in parents_v) {
+        lines <- c(lines, sprintf("b_%s_%s <- 1.0", p, v))
+      }
+    }
+  }
+  if (!has_edges) lines <- c(lines, "# (No directed paths detected)")
+  lines <- c(lines, "")
+
+  # 2. Variable simulation in topological sequence
+  lines <- c(lines, "# --- 2. Data Generation in Topological Order ---")
+  df_cols <- character(0)
+
+  for (v in var_order) {
+    parents_v  <- dagitty::parents(dag, v)
+    is_outcome <- v %in% explicit_outcomes
+    is_binary  <- v %in% binary_nodes
+
+    if (length(parents_v) == 0) {
+      # Exogenous variable
+      if (is_binary) {
+        lines <- c(lines, sprintf("# Exogenous binary variable: %s", v))
+        lines <- c(lines, sprintf("%s <- rbinom(n, size = 1, prob = 0.5)", v))
+      } else {
+        lines <- c(lines, sprintf("# Exogenous continuous variable: %s", v))
+        lines <- c(lines, sprintf("%s <- rnorm(n, mean = 0, sd = 1)", v))
+      }
+      df_cols <- c(df_cols, sprintf("%s = %s", v, v))
+
+    } else {
+      # Endogenous variable
+      terms <- sprintf("%s * b_%s_%s", parents_v, parents_v, v)
+      lin_pred <- paste(terms, collapse = " + ")
+
+      if (is_outcome && outcome_type == "both") {
+        # Provide both continuous and binary formulations
+        lines <- c(lines, sprintf("# Outcome: %s (Continuous formulation)", v))
+        lines <- c(lines, sprintf("%s_cont <- %s + rnorm(n, 0, 1)", v, lin_pred))
+        lines <- c(lines, sprintf("# Outcome: %s (Binary formulation using plogis)", v))
+        lines <- c(lines, sprintf("%s_bin  <- rbinom(n, size = 1, prob = plogis(0.5 + %s))",
+                                  v, lin_pred))
+        # If the outcome has descendants, they are simulated from the
+        # continuous formulation
+        if (length(dagitty::children(dag, v)) > 0) {
+          lines <- c(lines,
+                     sprintf("# %s has descendants: they use the continuous formulation", v),
+                     sprintf("%s <- %s_cont", v, v))
+        }
+
+        df_cols <- c(df_cols,
+                     sprintf("%s_cont = %s_cont", v, v),
+                     sprintf("%s_bin = %s_bin", v, v))
+
+      } else if (is_binary || (is_outcome && outcome_type == "binary")) {
+        # Binary outcome/mediator with inverse logit (plogis)
+        lines <- c(lines, sprintf("# Endogenous binary variable: %s (using plogis)", v))
+        lines <- c(lines, sprintf("%s <- rbinom(n, size = 1, prob = plogis(0.5 + %s))",
+                                  v, lin_pred))
+        df_cols <- c(df_cols, sprintf("%s = %s", v, v))
+
+      } else {
+        # Continuous variable with additive Gaussian disturbance
+        lines <- c(lines, sprintf("# Endogenous continuous variable: %s", v))
+        lines <- c(lines, sprintf("%s <- %s + rnorm(n, 0, 1)", v, lin_pred))
+        df_cols <- c(df_cols, sprintf("%s = %s", v, v))
+      }
+    }
+    lines <- c(lines, "")
+  }
+
+  # 3. Assemble into tidy data frame
+  lines <- c(
+    lines,
+    "# --- 3. Assemble Data Frame ---",
+    "d <- data.frame(",
+    paste(paste0("  ", df_cols), collapse = ",\n"),
+    ")",
+    "",
+    "# Preview simulated data",
+    "head(d)"
+  )
+
+  paste(lines, collapse = "\n")
+}
+
+
+# ------------------------------------------------------------------------------
+# Function 3: Generate an R script to estimate a causal effect by G-computation
+# ------------------------------------------------------------------------------
+#' Generate G-Computation Estimation Script from a DAG
+#'
+#' Writes an executable R script that estimates the marginal average treatment
+#' effect (ATE) of an exposure on an outcome by G-computation, following
+#' Section 3.2 of "The Data Analyst's Guide to Cause and Effect" (Bendixen &
+#' Purzycki, 2026; <https://theissbendixen.com/dag-book/>).
+#'
+#' The script fits an outcome model on the exposure plus a minimal adjustment
+#' set found by [dagitty::adjustmentSets()], predicts each unit's potential
+#' outcomes with the exposure set to 1 and to 0, and averages the difference.
+#' With `include_bootstrap = TRUE`, it also computes a non-parametric bootstrap
+#' confidence interval with [boot::boot()] and [boot::boot.ci()] (Section
+#' 3.2.1).
+#'
+#' The generated script expects a data frame named `d` holding the exposure,
+#' the outcome, and the adjustment variables, such as the one created by
+#' running a script from [dag_to_sim_script()]. The contrast compares exposure
+#' values of 1 and 0, which suits a binary exposure (for a continuous exposure
+#' it is the effect of a one-unit change from 0).
+#'
+#' If several minimal adjustment sets exist, the first is used and the others
+#' are listed in the script's header. If no valid adjustment set exists (for
+#' example, when a latent variable confounds the exposure and outcome), a
+#' warning is given and the script is written without adjustment, with a
+#' header comment noting that its estimate is confounded.
+#'
+#' @param dag A `dagitty` object, or a character string specifying a DAG in
+#'   dagitty syntax.
+#' @param exposure Character string naming the exposure. If `NULL`, the first
+#'   variable marked `[exposure]` in the DAG is used.
+#' @param outcome Character string naming the outcome. If `NULL`, the first
+#'   variable marked `[outcome]` in the DAG is used.
+#' @param outcome_column Character string naming the outcome's column in `d`,
+#'   if it differs from `outcome`. Use this with data from
+#'   `dag_to_sim_script(outcome_type = "both")`, which names the outcome
+#'   columns `<outcome>_cont` and `<outcome>_bin`. If `NULL` (the default),
+#'   `outcome` is used.
+#' @param is_binary_outcome Logical. If `TRUE`, the outcome model is a logistic
+#'   regression (`glm()` with `family = binomial`) and predictions are on the
+#'   probability scale, so the ATE is a risk difference. If `FALSE`, the
+#'   outcome model is a linear regression (`lm()`).
+#' @param include_bootstrap Logical. If `TRUE`, the script also computes a
+#'   bootstrapped confidence interval with the 'boot' package.
+#' @param n_bootstrap Number of bootstrap replicates (default: 100, as in the
+#'   book).
+#'
+#' @references
+#' Bendixen T, Purzycki BG (2026). *The Data Analyst's Guide to Cause and
+#' Effect*, 1st edition. Sage.
+#' Companion website: <https://theissbendixen.com/dag-book/>
+#'
+#' McElreath R (2020). *Statistical Rethinking: A Bayesian Course with Examples
+#' in R and Stan*, 2nd edition. Chapman and Hall/CRC.
+#' \doi{10.1201/9780429029608}.
+#' Companion R package 'rethinking': <https://github.com/rmcelreath/rethinking>
+#'
+#' @return A single character string containing the executable R estimation
+#'   script. Use [cat()] to print it, [writeLines()] to save it, or
+#'   `eval(parse(text = ...))` to run it.
+#'
+#' @seealso [dag_to_sim_script()] to simulate data `d` from the same DAG.
+#'
+#' @examples
+#' library(dagitty)
+#'
+#' # Define DAG
+#' dag <- dagitty("dag {
+#'   Z -> X
+#'   Z -> Y
+#'   X -> Y
+#'   X [exposure]
+#'   Y [outcome]
+#' }")
+#'
+#' # 1. Emit G-computation code
+#' cat(emit_gcomputation_script(dag, is_binary_outcome = FALSE))
+#'
+#' # 2. Emit IPW code (with stabilized weights)
+#' cat(emit_ipw_script(dag, stabilized = TRUE, is_binary_outcome = FALSE))
+#'
+#' # Simulate data from the DAG, then estimate the effect of X on Y
+#' # (the true effect is b_X_Y = 1)
+#' gcomp_code <- emit_gcomputation_script(dag, include_bootstrap = FALSE)
+#' env <- new.env()
+#' sim_code <- dag_to_sim_script(dag, n = 1000, binary_nodes = "X",
+#'                               outcome_type = "continuous")
+#' eval(parse(text = sim_code), envir = env)
+#' eval(parse(text = gcomp_code), envir = env)
+#'
+#' # Binary outcome with a bootstrapped confidence interval
+#' cat(emit_gcomputation_script(dag, is_binary_outcome = TRUE))
+#'
+#' @export
+emit_gcomputation_script <- function(dag,
+                                     exposure = NULL,
+                                     outcome = NULL,
+                                     outcome_column = NULL,
+                                     is_binary_outcome = FALSE,
+                                     include_bootstrap = TRUE,
+                                     n_bootstrap = 100) {
+
+  setup <- prepare_estimation(dag, exposure, outcome, outcome_column,
+                              is_binary_outcome, include_bootstrap, n_bootstrap,
+                              set_label = "Adjustment Set")
+  exposure       <- setup$exposure
+  outcome_column <- setup$outcome_column
+  adj_vars       <- setup$adj_vars
+
+  # Formulate regression formula
+  rhs <- paste(c(exposure, adj_vars), collapse = " + ")
+  formula_str <- sprintf("%s ~ %s", outcome_column, rhs)
+  predict_type <- if (is_binary_outcome) ', type = "response"' else ""
+  fit_model <- function(data_name) {
+    if (is_binary_outcome) {
+      sprintf("glm(%s, data = %s, family = binomial)", formula_str, data_name)
+    } else {
+      sprintf("lm(%s, data = %s)", formula_str, data_name)
+    }
+  }
+
+  lines <- c(
+    "# ==========================================================================",
+    "# G-Computation Causal Effect Estimation",
+    "# Conventions from Section 3.2 of 'The Data Analyst's Guide to Cause and Effect'",
+    "# ==========================================================================",
+    "",
+    setup$header
+  )
+
+  # Section 3.2: Point estimate via potential outcomes
+  lines <- c(
+    lines,
+    "",
+    "# --- 1. Point Estimation via Potential Outcomes ---",
+    sprintf("outcome_model <- %s", fit_model("d")),
+    sprintf("d$EX1 <- predict(outcome_model, newdata = transform(d, %s = 1)%s)",
+            exposure, predict_type),
+    sprintf("d$EX0 <- predict(outcome_model, newdata = transform(d, %s = 0)%s)",
+            exposure, predict_type),
+    "ate_point_estimate <- with(d, mean(EX1) - mean(EX0))",
+    "cat('Estimated Marginal ATE (G-computation):', ate_point_estimate, '\\n')",
+    ""
+  )
+
+  # Section 3.2.1: Bootstrapped confidence interval
+  if (include_bootstrap) {
+    lines <- c(
+      lines,
+      "# --- 2. Bootstrapped Confidence Interval (Section 3.2.1) ---",
+      "library(boot)",
+      sprintf("n_bootstrap <- %s", format(n_bootstrap, scientific = FALSE)),
+      "",
+      "bootstrap_gcomp <- function(data, indices) {",
+      "  d_boot <- data[indices, ]",
+      sprintf("  model <- %s", fit_model("d_boot")),
+      sprintf("  d_boot$EX1 <- predict(model, newdata = transform(d_boot, %s = 1)%s)",
+              exposure, predict_type),
+      sprintf("  d_boot$EX0 <- predict(model, newdata = transform(d_boot, %s = 0)%s)",
+              exposure, predict_type),
+      "  return(with(d_boot, mean(EX1) - mean(EX0)))",
+      "}",
+      "",
+      "boot_res <- boot(data = d, statistic = bootstrap_gcomp, R = n_bootstrap)",
+      "boot_ci_res <- boot.ci(boot_res, type = 'norm')",
+      "print(boot_ci_res)"
+    )
+  }
+
+  paste(lines, collapse = "\n")
+}
+
+
+# ------------------------------------------------------------------------------
+# Function 4: Generate an R script to estimate a causal effect by IPW
+# ------------------------------------------------------------------------------
+#' Generate IPW Estimation Script from a DAG
+#'
+#' Writes an executable R script that estimates the marginal effect of a binary
+#' exposure on an outcome by inverse probability weighting (IPW), following
+#' Section 3.1 of "The Data Analyst's Guide to Cause and Effect" (Bendixen &
+#' Purzycki, 2026; <https://theissbendixen.com/dag-book/>).
+#'
+#' The script fits a logistic treatment (propensity score) model of the
+#' exposure on a minimal adjustment set found by [dagitty::adjustmentSets()],
+#' turns the propensity scores into inverse probability weights, and fits a
+#' weighted marginal structural model (MSM) of the outcome on the exposure
+#' alone. The MSM's exposure coefficient is stored as `ipw_estimate`. With
+#' `include_bootstrap = TRUE`, the script also computes a non-parametric
+#' bootstrap confidence interval with [boot::boot()] and [boot::boot.ci()]
+#' (Section 3.1.1), re-estimating the weights in each replicate. The standard
+#' errors from `summary(msm_fit)` do not account for the estimated weights, so
+#' the bootstrap interval is the one to report.
+#'
+#' The generated script expects a data frame named `d` holding the exposure
+#' (coded 0/1), the outcome, and the adjustment variables, such as the one
+#' created by running a script from [dag_to_sim_script()] with the exposure in
+#' `binary_nodes`.
+#'
+#' If several minimal adjustment sets exist, the first is used and the others
+#' are listed in the script's header. If no valid adjustment set exists (for
+#' example, when a latent variable confounds the exposure and outcome), a
+#' warning is given and the script is written without confounder adjustment,
+#' with a header comment noting that its estimate is confounded.
+#'
+#' @inheritParams emit_gcomputation_script
+#' @param exposure Character string naming the exposure, which must be binary
+#'   (0/1). If `NULL`, the first variable marked `[exposure]` in the DAG is
+#'   used.
+#' @param stabilized Logical. If `TRUE` (the default), the script computes
+#'   stabilized weights (`sw`), whose numerator is the marginal probability of
+#'   the exposure received. If `FALSE`, it computes unstabilized weights (`w`).
+#' @param is_binary_outcome Logical. If `TRUE`, the MSM is a weighted
+#'   `glm()` with `family = quasibinomial`, so `ipw_estimate` is a marginal
+#'   log odds ratio. If `FALSE`, the MSM is a weighted `lm()`, so `ipw_estimate`
+#'   is the average treatment effect on the outcome's scale.
+#'
+#' @references
+#' Bendixen T, Purzycki BG (2026). *The Data Analyst's Guide to Cause and
+#' Effect*, 1st edition. Sage.
+#' Companion website: <https://theissbendixen.com/dag-book/>
+#'
+#' McElreath R (2020). *Statistical Rethinking: A Bayesian Course with Examples
+#' in R and Stan*, 2nd edition. Chapman and Hall/CRC.
+#' \doi{10.1201/9780429029608}.
+#' Companion R package 'rethinking': <https://github.com/rmcelreath/rethinking>
+#'
+#' @return A single character string containing the executable R estimation
+#'   script. Use [cat()] to print it, [writeLines()] to save it, or
+#'   `eval(parse(text = ...))` to run it.
+#'
+#' @seealso [dag_to_sim_script()] to simulate data `d` from the same DAG, and
+#'   [emit_gcomputation_script()] for G-computation.
+#'
+#' @examples
+#' library(dagitty)
+#'
+#' # Define DAG
+#' dag <- dagitty("dag {
+#'   Z -> X
+#'   Z -> Y
+#'   X -> Y
+#'   X [exposure]
+#'   Y [outcome]
+#' }")
+#'
+#' # 1. Emit G-computation code
+#' cat(emit_gcomputation_script(dag, is_binary_outcome = FALSE))
+#'
+#' # 2. Emit IPW code (with stabilized weights)
+#' cat(emit_ipw_script(dag, stabilized = TRUE, is_binary_outcome = FALSE))
+#'
+#' # Simulate data with a binary exposure, then estimate the effect of X on Y
+#' # (the true effect is b_X_Y = 1)
+#' ipw_code <- emit_ipw_script(dag, include_bootstrap = FALSE)
+#' env <- new.env()
+#' sim_code <- dag_to_sim_script(dag, n = 1000, binary_nodes = "X",
+#'                               outcome_type = "continuous")
+#' eval(parse(text = sim_code), envir = env)
+#' eval(parse(text = ipw_code), envir = env)
+#' env$ipw_estimate
+#'
+#' # Unstabilized weights, binary outcome, bootstrapped confidence interval
+#' cat(emit_ipw_script(dag, stabilized = FALSE, is_binary_outcome = TRUE))
+#'
+#' @export
+emit_ipw_script <- function(dag,
+                            exposure = NULL,
+                            outcome = NULL,
+                            outcome_column = NULL,
+                            stabilized = TRUE,
+                            is_binary_outcome = FALSE,
+                            include_bootstrap = TRUE,
+                            n_bootstrap = 100) {
+
+  if (!is.logical(stabilized) || length(stabilized) != 1 || is.na(stabilized)) {
+    stop("`stabilized` must be TRUE or FALSE.", call. = FALSE)
+  }
+
+  setup <- prepare_estimation(dag, exposure, outcome, outcome_column,
+                              is_binary_outcome, include_bootstrap, n_bootstrap,
+                              set_label = "Confounders to Balance")
+  exposure       <- setup$exposure
+  outcome_column <- setup$outcome_column
+  adj_vars       <- setup$adj_vars
+
+  treatment_rhs <- if (length(adj_vars) > 0) paste(adj_vars, collapse = " + ") else "1"
+  treat_formula <- sprintf("%s ~ %s", exposure, treatment_rhs)
+  msm_formula   <- sprintf("%s ~ %s", outcome_column, exposure)
+  weight_var    <- if (stabilized) "sw" else "w"
+
+  # Lines computing weights in data frame `data_name`, stored in `weight_name`
+  weight_lines <- function(data_name, weight_name, indent = "") {
+    out <- c(
+      sprintf("%streatment_model <- glm(%s, data = %s, family = binomial)",
+              indent, treat_formula, data_name),
+      sprintf("%s%s$pX <- predict(treatment_model, type = 'response')",
+              indent, data_name)
+    )
+    if (stabilized) {
+      out <- c(
+        out,
+        sprintf("%snumerator_model <- glm(%s ~ 1, data = %s, family = binomial)",
+                indent, exposure, data_name),
+        sprintf("%s%s$pnX <- predict(numerator_model, type = 'response')",
+                indent, data_name),
+        sprintf("%s%s$%s <- with(%s, ifelse(%s == 1, pnX / pX, (1 - pnX) / (1 - pX)))",
+                indent, data_name, weight_name, data_name, exposure)
+      )
+    } else {
+      out <- c(
+        out,
+        sprintf("%s%s$%s <- with(%s, ifelse(%s == 1, 1 / pX, 1 / (1 - pX)))",
+                indent, data_name, weight_name, data_name, exposure)
+      )
+    }
+    out
+  }
+
+  fit_msm <- function(data_name, weight_name) {
+    if (is_binary_outcome) {
+      sprintf("glm(%s, data = %s, weights = %s, family = quasibinomial)",
+              msm_formula, data_name, weight_name)
+    } else {
+      sprintf("lm(%s, data = %s, weights = %s)", msm_formula, data_name, weight_name)
+    }
+  }
+
+  estimate_scale <- if (is_binary_outcome) {
+    "marginal log odds ratio"
+  } else {
+    "average treatment effect"
+  }
+
+  lines <- c(
+    "# ==========================================================================",
+    "# Inverse Probability Weighting (IPW) Estimation",
+    "# Conventions from Section 3.1 of 'The Data Analyst's Guide to Cause and Effect'",
+    "# ==========================================================================",
+    "",
+    setup$header,
+    "",
+    "# --- 1. Propensity Score and Weight Calculation ---",
+    if (stabilized) {
+      "# Stabilized weights: numerator modeled unconditionally (Section 3.1)"
+    } else {
+      "# Unstabilized weights (Section 3.1)"
+    },
+    weight_lines("d", weight_var),
+    "",
+    "# --- 2. Weighted Marginal Structural Model ---",
+    if (include_bootstrap) {
+      "# (model-based standard errors ignore weight estimation; see bootstrap below)"
+    } else {
+      "# (model-based standard errors ignore weight estimation)"
+    },
+    sprintf("msm_fit <- %s", fit_msm("d", weight_var)),
+    "summary(msm_fit)",
+    sprintf("ipw_estimate <- coef(msm_fit)[['%s']]", exposure),
+    sprintf("cat('Estimated %s (IPW):', ipw_estimate, '\\n')", estimate_scale)
+  )
+
+  # Section 3.1.1: Bootstrapping IPW
+  if (include_bootstrap) {
+    lines <- c(
+      lines,
+      "",
+      "# --- 3. Bootstrapping IPW (Section 3.1.1) ---",
+      "library(boot)",
+      sprintf("n_bootstrap <- %s", format(n_bootstrap, scientific = FALSE)),
+      "",
+      "bootstrap_ipw <- function(data, indices) {",
+      "  d_boot <- data[indices, ]",
+      weight_lines("d_boot", "w_boot", indent = "  "),
+      sprintf("  fit <- %s", fit_msm("d_boot", "w_boot")),
+      sprintf("  return(coef(fit)[['%s']])", exposure),
+      "}",
+      "",
+      "boot_res <- boot(data = d, statistic = bootstrap_ipw, R = n_bootstrap)",
+      "boot_ci_res <- boot.ci(boot_res, type = 'norm')",
+      "print(boot_ci_res)"
+    )
+  }
+
+  paste(lines, collapse = "\n")
+}
