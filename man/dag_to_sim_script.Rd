@@ -82,6 +82,26 @@ env <- new.env()
 eval(parse(text = script), envir = env)
 head(env$d)
 
+# --- More example DAGs ---
+mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"
+mediators_dag <- "dag { X [exposure]; Y [outcome]; X -> M1 -> Y; X -> M2 -> Y; X -> Y }"
+collider_dag  <- "dag { X [exposure]; Y [outcome]; X -> C <- Y; X -> Y }"
+m_bias_dag    <- "dag { U1 [latent]; U2 [latent]; X [exposure]; Y [outcome];
+                        U1 -> X; U1 -> M; U2 -> M; U2 -> Y; X -> Y }"
+
+# Single mediator: M is simulated after X and before Y
+cat(dag_to_sim_script(mediator_dag, n = 1000, binary_nodes = "X"))
+
+# Multiple mediators: each path gets its own coefficient (b_X_M1, b_M1_Y, ...)
+cat(dag_to_sim_script(mediators_dag, n = 1000))
+
+# Collider: C is simulated from X and Y; because Y has a descendant, C is
+# simulated from the continuous formulation of Y
+cat(dag_to_sim_script(collider_dag, n = 1000))
+
+# M-bias: the unobserved U1 and U2 are simulated too, then M from both
+cat(dag_to_sim_script(m_bias_dag, n = 1000, outcome_type = "continuous"))
+
 }
 \references{
 Bendixen T, Purzycki BG (2026). \emph{The Data Analyst's Guide to Cause and

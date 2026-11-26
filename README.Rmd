@@ -144,6 +144,74 @@ dag_paths_table(dag_paths, adjustment_set = c("Z", "M", "C"))
 ```
 
 
+## Classic DAG Structures
+
+Four classic structures show why the adjustment set matters. None of them needs adjustment for the total effect of `X` on `Y`, and in each one, adjusting for the "obvious" extra variable gives a biased estimate. With every simulated path coefficient equal to 1, the true total effect is the number of directed paths from `X` to `Y`.
+
+```{r, eval=FALSE, echo=TRUE}
+library(dagon)
+
+mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"
+mediators_dag <- "dag { X [exposure]; Y [outcome]; X -> M1 -> Y; X -> M2 -> Y; X -> Y }"
+collider_dag  <- "dag { X [exposure]; Y [outcome]; X -> C <- Y; X -> Y }"
+m_bias_dag    <- "dag { U1 [latent]; U2 [latent]; X [exposure]; Y [outcome];
+                        U1 -> X; U1 -> M; U2 -> M; U2 -> Y; X -> Y }"
+
+# Simulate data from a DAG and estimate the total effect of X on Y
+estimate_effect <- function(dag, method = emit_gcomputation_script) {
+  env <- new.env()
+  sim <- dag_to_sim_script(dag, n = 2000, binary_nodes = "X",
+                           outcome_type = "continuous")
+  eval(parse(text = sim), envir = env)
+  eval(parse(text = method(dag, include_bootstrap = FALSE)), envir = env)
+}
+```
+
+### Single Mediator
+
+`X` affects `Y` directly and through `M`. Adjusting for `M` closes the indirect path, leaving only the direct effect.
+
+```{r, eval=FALSE, echo=TRUE}
+plot_dag_custom(mediator_dag)
+dag_paths_table(mediator_dag)                          # both causal paths open
+dag_paths_table(mediator_dag, adjustment_set = "M")    # indirect path closed
+estimate_effect(mediator_dag)                          # true total effect: 2
+```
+
+### Multiple Mediators
+
+`X` affects `Y` through `M1`, through `M2`, and directly. Each path gets its own coefficient in the simulation script.
+
+```{r, eval=FALSE, echo=TRUE}
+plot_dag_custom(mediators_dag)
+cat(dag_to_sim_script(mediators_dag, n = 1000))       # b_X_M1, b_M1_Y, ...
+dag_paths_table(mediators_dag, adjustment_set = c("M1", "M2"))  # only X -> Y open
+estimate_effect(mediators_dag, emit_ipw_script)        # true total effect: 3
+```
+
+### Collider
+
+`C` is caused by both `X` and `Y`. The path through `C` is closed until `C` is adjusted for, which opens it.
+
+```{r, eval=FALSE, echo=TRUE}
+plot_dag_custom(collider_dag)
+dag_paths_table(collider_dag)                          # X -> C <- Y closed
+dag_paths_table(collider_dag, adjustment_set = "C")    # X -> C <- Y opened
+estimate_effect(collider_dag)                          # true total effect: 1
+```
+
+### M-Bias
+
+`M` is a collider between unobserved causes of `X` (`U1`) and of `Y` (`U2`), drawn as circled letters. `M` can look like a confounder, but the minimal adjustment set is empty, and adjusting for `M` opens `X <- U1 -> M <- U2 -> Y`.
+
+```{r, eval=FALSE, echo=TRUE}
+plot_dag_custom(m_bias_dag)
+dag_paths_table(m_bias_dag, adjusted = TRUE)           # minimal set: (none needed)
+dag_paths_table(m_bias_dag, adjustment_set = "M")      # M-bias path opened
+estimate_effect(m_bias_dag)                            # true total effect: 1
+```
+
+
 ## Extended Workflow
 
 ```{r, eval=FALSE, echo=TRUE}

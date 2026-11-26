@@ -156,6 +156,26 @@ prepare_estimation <- function(dag, exposure, outcome, outcome_column,
 #' # A DAG can also be supplied as a string
 #' plot_dag_custom("dag { A -> B -> C; A -> C }", layout = "circle")
 #'
+#' # --- More example DAGs ---
+#' mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"
+#' mediators_dag <- "dag { X [exposure]; Y [outcome]; X -> M1 -> Y; X -> M2 -> Y; X -> Y }"
+#' collider_dag  <- "dag { X [exposure]; Y [outcome]; X -> C <- Y; X -> Y }"
+#' m_bias_dag    <- "dag { U1 [latent]; U2 [latent]; X [exposure]; Y [outcome];
+#'                         U1 -> X; U1 -> M; U2 -> M; U2 -> Y; X -> Y }"
+#'
+#' # Single mediator: X affects Y directly and through M
+#' plot_dag_custom(mediator_dag)
+#'
+#' # Multiple mediators: X affects Y through M1, through M2, and directly
+#' plot_dag_custom(mediators_dag)
+#'
+#' # Collider: C is caused by both X and Y
+#' plot_dag_custom(collider_dag)
+#'
+#' # M-bias: M is a collider between unobserved causes of X (U1) and of Y (U2),
+#' # which are drawn as circled letters
+#' plot_dag_custom(m_bias_dag)
+#'
 #' @importFrom ggplot2 ggplot aes geom_point geom_text geom_label unit theme
 #'   element_rect .data
 #' @export
@@ -310,6 +330,26 @@ plot_dag_custom <- function(dag,
 #' env <- new.env()
 #' eval(parse(text = script), envir = env)
 #' head(env$d)
+#'
+#' # --- More example DAGs ---
+#' mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"
+#' mediators_dag <- "dag { X [exposure]; Y [outcome]; X -> M1 -> Y; X -> M2 -> Y; X -> Y }"
+#' collider_dag  <- "dag { X [exposure]; Y [outcome]; X -> C <- Y; X -> Y }"
+#' m_bias_dag    <- "dag { U1 [latent]; U2 [latent]; X [exposure]; Y [outcome];
+#'                         U1 -> X; U1 -> M; U2 -> M; U2 -> Y; X -> Y }"
+#'
+#' # Single mediator: M is simulated after X and before Y
+#' cat(dag_to_sim_script(mediator_dag, n = 1000, binary_nodes = "X"))
+#'
+#' # Multiple mediators: each path gets its own coefficient (b_X_M1, b_M1_Y, ...)
+#' cat(dag_to_sim_script(mediators_dag, n = 1000))
+#'
+#' # Collider: C is simulated from X and Y; because Y has a descendant, C is
+#' # simulated from the continuous formulation of Y
+#' cat(dag_to_sim_script(collider_dag, n = 1000))
+#'
+#' # M-bias: the unobserved U1 and U2 are simulated too, then M from both
+#' cat(dag_to_sim_script(m_bias_dag, n = 1000, outcome_type = "continuous"))
 #'
 #' @export
 dag_to_sim_script <- function(dag,
@@ -553,6 +593,39 @@ dag_to_sim_script <- function(dag,
 #' # Binary outcome with a bootstrapped confidence interval
 #' cat(emit_gcomputation_script(dag, is_binary_outcome = TRUE))
 #'
+#' # --- More example DAGs ---
+#' mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"
+#' mediators_dag <- "dag { X [exposure]; Y [outcome]; X -> M1 -> Y; X -> M2 -> Y; X -> Y }"
+#' collider_dag  <- "dag { X [exposure]; Y [outcome]; X -> C <- Y; X -> Y }"
+#' m_bias_dag    <- "dag { U1 [latent]; U2 [latent]; X [exposure]; Y [outcome];
+#'                         U1 -> X; U1 -> M; U2 -> M; U2 -> Y; X -> Y }"
+#'
+#' # All path coefficients in simulated data are 1, so the true total effect of
+#' # X on Y equals the number of directed paths from X to Y
+#' estimate_gcomp <- function(dag) {
+#'   env <- new.env()
+#'   sim <- dag_to_sim_script(dag, n = 2000, binary_nodes = "X",
+#'                            outcome_type = "continuous")
+#'   eval(parse(text = sim), envir = env)
+#'   eval(parse(text = emit_gcomputation_script(dag, include_bootstrap = FALSE)), envir = env)
+#'   env$ate_point_estimate
+#' }
+#'
+#' # Single mediator: no adjustment is needed for the total effect (true: 2);
+#' # adjusting for M would remove the indirect path through M
+#' cat(emit_gcomputation_script(mediator_dag, include_bootstrap = FALSE))
+#' estimate_gcomp(mediator_dag)
+#'
+#' # Multiple mediators: total effect through M1, M2, and directly (true: 3)
+#' estimate_gcomp(mediators_dag)
+#'
+#' # Collider: C is not adjusted for (true: 1)
+#' estimate_gcomp(collider_dag)
+#'
+#' # M-bias: M is not in the adjustment set, because adjusting for it would open
+#' # the path X <- U1 -> M <- U2 -> Y (true: 1)
+#' estimate_gcomp(m_bias_dag)
+#'
 #' @export
 emit_gcomputation_script <- function(dag,
                                      exposure = NULL,
@@ -724,6 +797,39 @@ emit_gcomputation_script <- function(dag,
 #'
 #' # Unstabilized weights, binary outcome, bootstrapped confidence interval
 #' cat(emit_ipw_script(dag, stabilized = FALSE, is_binary_outcome = TRUE))
+#'
+#' # --- More example DAGs ---
+#' mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"
+#' mediators_dag <- "dag { X [exposure]; Y [outcome]; X -> M1 -> Y; X -> M2 -> Y; X -> Y }"
+#' collider_dag  <- "dag { X [exposure]; Y [outcome]; X -> C <- Y; X -> Y }"
+#' m_bias_dag    <- "dag { U1 [latent]; U2 [latent]; X [exposure]; Y [outcome];
+#'                         U1 -> X; U1 -> M; U2 -> M; U2 -> Y; X -> Y }"
+#'
+#' # All path coefficients in simulated data are 1, so the true total effect of
+#' # X on Y equals the number of directed paths from X to Y
+#' estimate_ipw <- function(dag) {
+#'   env <- new.env()
+#'   sim <- dag_to_sim_script(dag, n = 2000, binary_nodes = "X",
+#'                            outcome_type = "continuous")
+#'   eval(parse(text = sim), envir = env)
+#'   eval(parse(text = emit_ipw_script(dag, include_bootstrap = FALSE)), envir = env)
+#'   env$ipw_estimate
+#' }
+#'
+#' # Single mediator: the treatment model has no confounders to balance, so it is
+#' # intercept-only and the weights are all 1 (true total effect: 2)
+#' cat(emit_ipw_script(mediator_dag, include_bootstrap = FALSE))
+#' estimate_ipw(mediator_dag)
+#'
+#' # Multiple mediators: mediators are not weighted on (true: 3)
+#' estimate_ipw(mediators_dag)
+#'
+#' # Collider: C is not weighted on (true: 1)
+#' estimate_ipw(collider_dag)
+#'
+#' # M-bias: M is not weighted on, because that would open the path
+#' # X <- U1 -> M <- U2 -> Y (true: 1)
+#' estimate_ipw(m_bias_dag)
 #'
 #' @export
 emit_ipw_script <- function(dag,
@@ -925,6 +1031,31 @@ emit_ipw_script <- function(dag,
 #' # Custom variables and column label
 #' dag_paths_table(dag, from = "Z", to = "Y",
 #'                 path_label = gt::md("**Paths** Z to Y"))
+#'
+#' # --- More example DAGs ---
+#' mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"
+#' mediators_dag <- "dag { X [exposure]; Y [outcome]; X -> M1 -> Y; X -> M2 -> Y; X -> Y }"
+#' collider_dag  <- "dag { X [exposure]; Y [outcome]; X -> C <- Y; X -> Y }"
+#' m_bias_dag    <- "dag { U1 [latent]; U2 [latent]; X [exposure]; Y [outcome];
+#'                         U1 -> X; U1 -> M; U2 -> M; U2 -> Y; X -> Y }"
+#'
+#' # Single mediator: both causal paths are open; adjusting for M closes the
+#' # indirect path, so only the direct effect would be estimated
+#' dag_paths_table(mediator_dag)
+#' dag_paths_table(mediator_dag, adjustment_set = "M")
+#'
+#' # Multiple mediators: adjusting for M1 and M2 leaves only the direct path open
+#' dag_paths_table(mediators_dag)
+#' dag_paths_table(mediators_dag, adjustment_set = c("M1", "M2"))
+#'
+#' # Collider: the path through C is closed, but adjusting for C opens it
+#' dag_paths_table(collider_dag)
+#' dag_paths_table(collider_dag, adjustment_set = "C")
+#'
+#' # M-bias: the minimal adjustment set is empty, and adjusting for M opens the
+#' # path X <- U1 -> M <- U2 -> Y
+#' dag_paths_table(m_bias_dag, adjusted = TRUE)
+#' dag_paths_table(m_bias_dag, adjustment_set = "M")
 #'
 #' @importFrom gt gt cols_label tab_style cell_text cells_body opt_row_striping
 #'   tab_source_note md

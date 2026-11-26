@@ -112,6 +112,39 @@ env$ipw_estimate
 # Unstabilized weights, binary outcome, bootstrapped confidence interval
 cat(emit_ipw_script(dag, stabilized = FALSE, is_binary_outcome = TRUE))
 
+# --- More example DAGs ---
+mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"
+mediators_dag <- "dag { X [exposure]; Y [outcome]; X -> M1 -> Y; X -> M2 -> Y; X -> Y }"
+collider_dag  <- "dag { X [exposure]; Y [outcome]; X -> C <- Y; X -> Y }"
+m_bias_dag    <- "dag { U1 [latent]; U2 [latent]; X [exposure]; Y [outcome];
+                        U1 -> X; U1 -> M; U2 -> M; U2 -> Y; X -> Y }"
+
+# All path coefficients in simulated data are 1, so the true total effect of
+# X on Y equals the number of directed paths from X to Y
+estimate_ipw <- function(dag) {
+  env <- new.env()
+  sim <- dag_to_sim_script(dag, n = 2000, binary_nodes = "X",
+                           outcome_type = "continuous")
+  eval(parse(text = sim), envir = env)
+  eval(parse(text = emit_ipw_script(dag, include_bootstrap = FALSE)), envir = env)
+  env$ipw_estimate
+}
+
+# Single mediator: the treatment model has no confounders to balance, so it is
+# intercept-only and the weights are all 1 (true total effect: 2)
+cat(emit_ipw_script(mediator_dag, include_bootstrap = FALSE))
+estimate_ipw(mediator_dag)
+
+# Multiple mediators: mediators are not weighted on (true: 3)
+estimate_ipw(mediators_dag)
+
+# Collider: C is not weighted on (true: 1)
+estimate_ipw(collider_dag)
+
+# M-bias: M is not weighted on, because that would open the path
+# X <- U1 -> M <- U2 -> Y (true: 1)
+estimate_ipw(m_bias_dag)
+
 }
 \references{
 Bendixen T, Purzycki BG (2026). \emph{The Data Analyst's Guide to Cause and

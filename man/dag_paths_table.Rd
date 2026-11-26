@@ -82,6 +82,31 @@ dag_paths_table(dag, adjustment_set = c("Z", "M", "C"))
 dag_paths_table(dag, from = "Z", to = "Y",
                 path_label = gt::md("**Paths** Z to Y"))
 
+# --- More example DAGs ---
+mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"
+mediators_dag <- "dag { X [exposure]; Y [outcome]; X -> M1 -> Y; X -> M2 -> Y; X -> Y }"
+collider_dag  <- "dag { X [exposure]; Y [outcome]; X -> C <- Y; X -> Y }"
+m_bias_dag    <- "dag { U1 [latent]; U2 [latent]; X [exposure]; Y [outcome];
+                        U1 -> X; U1 -> M; U2 -> M; U2 -> Y; X -> Y }"
+
+# Single mediator: both causal paths are open; adjusting for M closes the
+# indirect path, so only the direct effect would be estimated
+dag_paths_table(mediator_dag)
+dag_paths_table(mediator_dag, adjustment_set = "M")
+
+# Multiple mediators: adjusting for M1 and M2 leaves only the direct path open
+dag_paths_table(mediators_dag)
+dag_paths_table(mediators_dag, adjustment_set = c("M1", "M2"))
+
+# Collider: the path through C is closed, but adjusting for C opens it
+dag_paths_table(collider_dag)
+dag_paths_table(collider_dag, adjustment_set = "C")
+
+# M-bias: the minimal adjustment set is empty, and adjusting for M opens the
+# path X <- U1 -> M <- U2 -> Y
+dag_paths_table(m_bias_dag, adjusted = TRUE)
+dag_paths_table(m_bias_dag, adjustment_set = "M")
+
 }
 \references{
 Bendixen T, Purzycki BG (2026). \emph{The Data Analyst's Guide to Cause and

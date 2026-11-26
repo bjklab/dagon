@@ -102,6 +102,39 @@ eval(parse(text = gcomp_code), envir = env)
 # Binary outcome with a bootstrapped confidence interval
 cat(emit_gcomputation_script(dag, is_binary_outcome = TRUE))
 
+# --- More example DAGs ---
+mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"
+mediators_dag <- "dag { X [exposure]; Y [outcome]; X -> M1 -> Y; X -> M2 -> Y; X -> Y }"
+collider_dag  <- "dag { X [exposure]; Y [outcome]; X -> C <- Y; X -> Y }"
+m_bias_dag    <- "dag { U1 [latent]; U2 [latent]; X [exposure]; Y [outcome];
+                        U1 -> X; U1 -> M; U2 -> M; U2 -> Y; X -> Y }"
+
+# All path coefficients in simulated data are 1, so the true total effect of
+# X on Y equals the number of directed paths from X to Y
+estimate_gcomp <- function(dag) {
+  env <- new.env()
+  sim <- dag_to_sim_script(dag, n = 2000, binary_nodes = "X",
+                           outcome_type = "continuous")
+  eval(parse(text = sim), envir = env)
+  eval(parse(text = emit_gcomputation_script(dag, include_bootstrap = FALSE)), envir = env)
+  env$ate_point_estimate
+}
+
+# Single mediator: no adjustment is needed for the total effect (true: 2);
+# adjusting for M would remove the indirect path through M
+cat(emit_gcomputation_script(mediator_dag, include_bootstrap = FALSE))
+estimate_gcomp(mediator_dag)
+
+# Multiple mediators: total effect through M1, M2, and directly (true: 3)
+estimate_gcomp(mediators_dag)
+
+# Collider: C is not adjusted for (true: 1)
+estimate_gcomp(collider_dag)
+
+# M-bias: M is not in the adjustment set, because adjusting for it would open
+# the path X <- U1 -> M <- U2 -> Y (true: 1)
+estimate_gcomp(m_bias_dag)
+
 }
 \references{
 Bendixen T, Purzycki BG (2026). \emph{The Data Analyst's Guide to Cause and
