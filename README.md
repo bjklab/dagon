@@ -1,9 +1,9 @@
-dagwood
+dagon
 ================
 
 ## Package Design
 
-The *dagwood* package is designed to help draw causal directed acyclic
+The *dagon* package is designed to help draw causal directed acyclic
 graphs (DAGs) and simulate data from them, following the conventions of
 [*The Data Analyst’s Guide to Cause and
 Effect*](https://theissbendixen.com/dag-book/) (Bendixen & Purzycki,
@@ -37,13 +37,13 @@ highlighted
 
 ``` r
 # install.packages("devtools")
-devtools::install_github("bjklab/dagwood")
+devtools::install_github("bjklab/dagon")
 ```
 
 ## Basic Example
 
 ``` r
-library(dagwood)
+library(dagon)
 library(dagitty)
 
 # 1. Define DAG with dagitty syntax (declaring U as unobserved/latent)
@@ -79,7 +79,7 @@ cat(sim_code)
 ## G-Computation Example
 
 ``` r
-library(dagwood)
+library(dagon)
 library(dagitty)
 
 # A DAG in which Z confounds the effect of X on Y
@@ -132,7 +132,7 @@ exp(ipw_estimate)  # marginal odds ratio
 ## Paths Table Example
 
 ``` r
-library(dagwood)
+library(dagon)
 library(dagitty)
 
 # A DAG with a confounder (Z), a mediator (M), and a collider (C)
@@ -161,7 +161,7 @@ dag_paths_table(dag_paths, adjustment_set = c("Z", "M", "C"))
 
 ``` r
 #' load libraries
-library(dagwood)
+library(dagon)
 library(dagitty)
 
 #' specify a DAG with a latent confounder

@@ -1,11 +1,11 @@
 ---
-title: "dagwood"
+title: "dagon"
 output: github_document
 ---
 
 ## Package Design
 
-The *dagwood* package is designed to help draw causal directed acyclic graphs (DAGs) and simulate data from them, following the conventions of [*The Data Analyst's Guide to Cause and Effect*](https://theissbendixen.com/dag-book/) (Bendixen & Purzycki, 2026) and [*Statistical Rethinking*](https://doi.org/10.1201/9780429029608) (McElreath, 2020) with its [*rethinking*](https://github.com/rmcelreath/rethinking) package.
+The *dagon* package is designed to help draw causal directed acyclic graphs (DAGs) and simulate data from them, following the conventions of [*The Data Analyst's Guide to Cause and Effect*](https://theissbendixen.com/dag-book/) (Bendixen & Purzycki, 2026) and [*Statistical Rethinking*](https://doi.org/10.1201/9780429029608) (McElreath, 2020) with its [*rethinking*](https://github.com/rmcelreath/rethinking) package.
 
 It includes:  
 + `plot_dag_custom()`, which plots a DAG with observed variables as plain letters and unobserved (latent) variables as circled letters, on a blank white background
@@ -19,14 +19,14 @@ It includes:
 
 ```{r, eval=FALSE, echo=TRUE}
 # install.packages("devtools")
-devtools::install_github("bjklab/dagwood")
+devtools::install_github("bjklab/dagon")
 ```
 
 
 ## Basic Example
 
 ```{r, eval=FALSE, echo=TRUE}
-library(dagwood)
+library(dagon)
 library(dagitty)
 
 # 1. Define DAG with dagitty syntax (declaring U as unobserved/latent)
@@ -63,7 +63,7 @@ cat(sim_code)
 ## G-Computation Example
 
 ```{r, eval=FALSE, echo=TRUE}
-library(dagwood)
+library(dagon)
 library(dagitty)
 
 # A DAG in which Z confounds the effect of X on Y
@@ -118,7 +118,7 @@ exp(ipw_estimate)  # marginal odds ratio
 ## Paths Table Example
 
 ```{r, eval=FALSE, echo=TRUE}
-library(dagwood)
+library(dagon)
 library(dagitty)
 
 # A DAG with a confounder (Z), a mediator (M), and a collider (C)
@@ -149,7 +149,7 @@ dag_paths_table(dag_paths, adjustment_set = c("Z", "M", "C"))
 ```{r, eval=FALSE, echo=TRUE}
 
 #' load libraries
-library(dagwood)
+library(dagon)
 library(dagitty)
 
 #' specify a DAG with a latent confounder
