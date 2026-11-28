@@ -83,3 +83,30 @@ test_that("the M-bias plot circles only the latent nodes", {
   expect_setequal(p$layers[[k - 2]]$data$name, c("U1", "U2"))
   expect_setequal(p$layers[[k]]$data$name, c("M", "X", "Y"))
 })
+
+test_that("group-level confounding has no adjustment set but Mundlak recovers the effect", {
+  mundlak_dag <- "dag { U [latent]; X [exposure]; Y [outcome];
+                        U -> X; U -> Y; Z -> Y; X -> Y }"
+  s <- status_of(dag_paths_table(mundlak_dag, adjustment_set = "Z"))
+  expect_equal(s[["X <- U -> Y"]], "Open")
+  expect_warning(dag_paths_table(mundlak_dag, adjusted = TRUE),
+                 "No valid adjustment set")
+
+  set.seed(1747)
+  n_groups <- 30
+  n <- 1500
+  G <- sample(seq_len(n_groups), n, replace = TRUE)
+  U <- rnorm(n_groups)
+  Z <- rnorm(n_groups)
+  d <- data.frame(G = G, Z = Z[G])
+  d$X <- rnorm(n, U[G])
+  d$Y <- rnorm(n, d$X + U[G] + d$Z)
+  d$Xbar <- ave(d$X, d$G)
+
+  naive   <- coef(lm(Y ~ X + Z, data = d))[["X"]]
+  fixed   <- coef(lm(Y ~ X + factor(G), data = d))[["X"]]
+  mundlak <- coef(lm(Y ~ X + Xbar + Z, data = d))[["X"]]
+  expect_gt(naive, 1.3)
+  expect_equal(mundlak, 1, tolerance = 0.1)
+  expect_equal(mundlak, fixed, tolerance = 1e-8)
+})

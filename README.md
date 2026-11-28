@@ -159,11 +159,12 @@ dag_paths_table(dag_paths, adjustment_set = c("Z", "M", "C"))
 
 ## Classic DAG Structures
 
-Four classic structures show why the adjustment set matters. None of
-them needs adjustment for the total effect of `X` on `Y`, and in each
-one, adjusting for the “obvious” extra variable gives a biased estimate.
-With every simulated path coefficient equal to 1, the true total effect
-is the number of directed paths from `X` to `Y`.
+Five classic structures show why the adjustment set matters. In the
+first four, the total effect of `X` on `Y` needs no adjustment, and
+adjusting for the “obvious” extra variable gives a biased estimate. The
+fifth, group-level confounding, needs adjustment for a variable that is
+never measured. With every simulated path coefficient equal to 1, the
+true total effect is the number of directed paths from `X` to `Y`.
 
 ``` r
 library(dagon)
@@ -173,6 +174,8 @@ mediators_dag <- "dag { X [exposure]; Y [outcome]; X -> M1 -> Y; X -> M2 -> Y; X
 collider_dag  <- "dag { X [exposure]; Y [outcome]; X -> C <- Y; X -> Y }"
 m_bias_dag    <- "dag { U1 [latent]; U2 [latent]; X [exposure]; Y [outcome];
                         U1 -> X; U1 -> M; U2 -> M; U2 -> Y; X -> Y }"
+mundlak_dag   <- "dag { U [latent]; X [exposure]; Y [outcome];
+                        U -> X; U -> Y; Z -> Y; X -> Y }"
 
 # Simulate data from a DAG and estimate the total effect of X on Y
 estimate_effect <- function(dag, method = emit_gcomputation_script) {
@@ -232,6 +235,46 @@ plot_dag_custom(m_bias_dag)
 dag_paths_table(m_bias_dag, adjusted = TRUE)           # minimal set: (none needed)
 dag_paths_table(m_bias_dag, adjustment_set = "M")      # M-bias path opened
 estimate_effect(m_bias_dag)                            # true total effect: 1
+```
+
+### Group-Level Confounding (Mundlak Machine)
+
+Individuals are nested in groups, and an unobserved group-level trait
+`U` causes both `X` and `Y`; `Z` is an observed group-level cause of `Y`
+(Bendixen & Purzycki, 2026, Chapter 7). The backdoor path `X <- U -> Y`
+stays open after adjusting for `Z`, and because `U` is latent, no valid
+adjustment set exists.
+
+``` r
+plot_dag_custom(mundlak_dag)
+dag_paths_table(mundlak_dag, adjustment_set = "Z")     # X <- U -> Y still open
+dag_paths_table(mundlak_dag, adjusted = TRUE)          # warns: no valid adjustment set
+```
+
+`U` is constant within each group, so its effect on `X` is carried by
+the group mean of `X`. Adding that group mean (`Xbar`) to the model is
+the Mundlak device. It closes the backdoor path in the same way as group
+fixed effects, while still allowing group-level covariates like `Z`.
+`dag_to_sim_script()` simulates independent rows, so the grouped data
+are simulated by hand.
+
+``` r
+set.seed(1747)
+n_groups <- 30
+n        <- 1500
+G <- sample(seq_len(n_groups), n, replace = TRUE)  # group membership
+U <- rnorm(n_groups)                               # unobserved group trait
+Z <- rnorm(n_groups)                               # observed group trait
+d <- data.frame(G = G, Z = Z[G])
+d$X    <- rnorm(n, U[G])                           # b_U_X = 1
+d$Y    <- rnorm(n, d$X + U[G] + d$Z)               # b_X_Y = b_U_Y = b_Z_Y = 1
+d$Xbar <- ave(d$X, d$G)                            # group mean of X
+
+coef(lm(Y ~ X + Z, data = d))[["X"]]               # naive: biased upward (~1.6)
+coef(lm(Y ~ X + factor(G), data = d))[["X"]]       # fixed effects: ~1, but no Z
+coef(lm(Y ~ X + Xbar + Z, data = d))[["X"]]        # Mundlak: ~1, with Z
+# A multilevel Mundlak model adds a group random intercept, e.g.
+# lme4::lmer(Y ~ X + Xbar + Z + (1 | G), data = d)
 ```
 
 ## Extended Workflow
