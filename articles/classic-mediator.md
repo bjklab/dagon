@@ -1,0 +1,315 @@
+# Single mediator
+
+A mediator lies on a causal path from the exposure to the outcome. Here
+`X` affects `Y` directly and through `M`. The total effect of `X` on `Y`
+needs no adjustment. Adjusting for `M` closes the indirect path and
+leaves only the direct effect, so it answers a different question.
+
+This vignette starts from the DAG and works through each *dagon*
+function: drawing the DAG, listing its paths, simulating data, and
+estimating the effect with frequentist and Bayesian (*brms*) models.
+
+``` r
+
+library(dagon)
+library(dagitty)
+library(ggplot2)
+```
+
+## 1. Specify the DAG
+
+``` r
+
+mediator_dag <- dagitty("dag {
+  X [exposure]
+  Y [outcome]
+
+  X -> M -> Y
+  X -> Y
+}")
+```
+
+## 2. Draw the DAG
+
+All variables are observed, so all are drawn as plain letters.
+
+``` r
+
+plot_dag_custom(mediator_dag)
+```
+
+![](classic-mediator_files/figure-html/plot-1.png)
+
+## 3. Find open and closed paths
+
+Without adjustment, both causal paths from `X` to `Y` are open. There
+are no backdoor paths, so the minimal adjustment set is empty.
+
+``` r
+
+dag_paths_table(mediator_dag)
+```
+
+| Paths X -\> Y                             | Status |
+|-------------------------------------------|--------|
+| X -\> M -\> Y                             | Open   |
+| X -\> Y                                   | Open   |
+| Unadjusted (no variables conditioned on). |        |
+
+``` r
+
+dag_paths_table(mediator_dag, adjusted = TRUE)
+```
+
+| Paths X -\> Y                                       | Status |
+|-----------------------------------------------------|--------|
+| X -\> M -\> Y                                       | Open   |
+| X -\> Y                                             | Open   |
+| Adjusted for minimal adjustment set: (none needed). |        |
+
+Adjusting for `M` closes the indirect path `X -> M -> Y`.
+
+``` r
+
+dag_paths_table(mediator_dag, adjustment_set = "M")
+```
+
+| Paths X -\> Y    | Status |
+|------------------|--------|
+| X -\> M -\> Y    | Closed |
+| X -\> Y          | Open   |
+| Adjusted for: M. |        |
+
+## 4. Simulate data
+
+[`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md)
+writes an R script that simulates data in topological order. Every path
+coefficient is 1, so the true total effect of `X` on `Y` is 2 (1
+directly plus 1 × 1 through `M`), and the true direct effect is 1.
+
+``` r
+
+sim_code <- dag_to_sim_script(mediator_dag, n = 2000, seed = 1747,
+                              binary_nodes = "X", outcome_type = "continuous")
+cat(sim_code)
+#> # ==========================================================================
+#> # Synthetic Data Simulation from DAG
+#> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
+#> # ==========================================================================
+#> 
+#> set.seed(1747)
+#> n <- 2000
+#> 
+#> # --- 1. Path Coefficients ---
+#> b_X_M <- 1.0
+#> b_M_Y <- 1.0
+#> b_X_Y <- 1.0
+#> 
+#> # --- 2. Data Generation in Topological Order ---
+#> # Exogenous binary variable: X
+#> X <- rbinom(n, size = 1, prob = 0.5)
+#> 
+#> # Endogenous continuous variable: M
+#> M <- X * b_X_M + rnorm(n, 0, 1)
+#> 
+#> # Endogenous continuous variable: Y
+#> Y <- M * b_M_Y + X * b_X_Y + rnorm(n, 0, 1)
+#> 
+#> # --- 3. Assemble Data Frame ---
+#> d <- data.frame(
+#>   X = X,
+#>   M = M,
+#>   Y = Y
+#> )
+#> 
+#> # Preview simulated data
+#> head(d)
+eval(parse(text = sim_code))
+#>   X          M          Y
+#> 1 1  1.6913617  3.4330702
+#> 2 1  1.9117336  2.0155612
+#> 3 1  0.7711789  1.7691458
+#> 4 0 -1.0073113 -0.9294325
+#> 5 0 -1.6291289 -2.2936535
+#> 6 0  0.6286274 -0.0816561
+```
+
+## 5. Frequentist estimation
+
+### G-computation
+
+[`emit_gcomputation_script()`](https://bjklab.github.io/dagon/reference/emit_gcomputation_script.md)
+fits an outcome model on the minimal adjustment set (here, none),
+predicts each person’s outcome with `X` set to 1 and to 0, and averages
+the difference. It adds a bootstrapped confidence interval.
+
+``` r
+
+gcomp_code <- emit_gcomputation_script(mediator_dag, n_bootstrap = 200)
+cat(gcomp_code)
+#> # ==========================================================================
+#> # G-Computation Causal Effect Estimation
+#> # Conventions from Section 3.2 of 'The Data Analyst's Guide to Cause and Effect'
+#> # ==========================================================================
+#> 
+#> # Focal Exposure: X | Focal Outcome: Y
+#> # Adjustment Set: (None needed)
+#> 
+#> # --- 1. Point Estimation via Potential Outcomes ---
+#> outcome_model <- lm(Y ~ X, data = d)
+#> d$EX1 <- predict(outcome_model, newdata = transform(d, X = 1))
+#> d$EX0 <- predict(outcome_model, newdata = transform(d, X = 0))
+#> ate_point_estimate <- with(d, mean(EX1) - mean(EX0))
+#> cat('Estimated Marginal ATE (G-computation):', ate_point_estimate, '\n')
+#> 
+#> # --- 2. Bootstrapped Confidence Interval (Section 3.2.1) ---
+#> library(boot)
+#> n_bootstrap <- 200
+#> 
+#> bootstrap_gcomp <- function(data, indices) {
+#>   d_boot <- data[indices, ]
+#>   model <- lm(Y ~ X, data = d_boot)
+#>   d_boot$EX1 <- predict(model, newdata = transform(d_boot, X = 1))
+#>   d_boot$EX0 <- predict(model, newdata = transform(d_boot, X = 0))
+#>   return(with(d_boot, mean(EX1) - mean(EX0)))
+#> }
+#> 
+#> boot_res <- boot(data = d, statistic = bootstrap_gcomp, R = n_bootstrap)
+#> boot_ci_res <- boot.ci(boot_res, type = 'norm')
+#> print(boot_ci_res)
+eval(parse(text = gcomp_code))
+#> Estimated Marginal ATE (G-computation): 2.117557 
+#> BOOTSTRAP CONFIDENCE INTERVAL CALCULATIONS
+#> Based on 200 bootstrap replicates
+#> 
+#> CALL : 
+#> boot.ci(boot.out = boot_res, type = "norm")
+#> 
+#> Intervals : 
+#> Level      Normal        
+#> 95%   ( 1.994,  2.238 )  
+#> Calculations and Intervals on Original Scale
+```
+
+### Inverse probability weighting
+
+[`emit_ipw_script()`](https://bjklab.github.io/dagon/reference/emit_ipw_script.md)
+weights each person by the inverse probability of the exposure they
+received, given the confounders. There are none here, so the weights are
+all 1 and the estimate is the difference in means.
+
+``` r
+
+eval(parse(text = emit_ipw_script(mediator_dag, n_bootstrap = 200)))
+#> Estimated average treatment effect (IPW): 2.117557 
+#> BOOTSTRAP CONFIDENCE INTERVAL CALCULATIONS
+#> Based on 200 bootstrap replicates
+#> 
+#> CALL : 
+#> boot.ci(boot.out = boot_res, type = "norm")
+#> 
+#> Intervals : 
+#> Level      Normal        
+#> 95%   ( 1.985,  2.246 )  
+#> Calculations and Intervals on Original Scale
+```
+
+### Adjusting for the mediator
+
+Adding `M` to the regression gives the direct effect (about 1), not the
+total effect (about 2).
+
+``` r
+
+fit_total  <- lm(Y ~ X, data = d)
+fit_direct <- lm(Y ~ X + M, data = d)
+rbind(total = confint(fit_total)["X", ], direct = confint(fit_direct)["X", ])
+#>           2.5 %   97.5 %
+#> total  1.992360 2.242753
+#> direct 0.992538 1.190536
+```
+
+## 6. Bayesian estimation with brms
+
+The same two models are fitted with *brms*, using a weakly informative
+`normal(0, 2)` prior on the regression coefficients. Each fit is saved
+in `vignettes/brms-fits/` and reloaded when the vignette is rebuilt, so
+Stan only runs again if the data, formula, prior or Stan code change.
+
+``` r
+
+fit_brm <- function(formula, data, name) {
+  dir.create("brms-fits", showWarnings = FALSE)
+  brms::brm(formula, data = data,
+            prior = brms::prior(normal(0, 2), class = "b"),
+            chains = 2, cores = 2, iter = 2000, seed = 1747,
+            refresh = 0, silent = 2,
+            # Save the fit to brms-fits/<name>.rds and reload it on later
+            # builds; refit only if the data, formula, prior or Stan code change
+            file = file.path("brms-fits", name), file_refit = "on_change")
+}
+```
+
+``` r
+
+bfit_total  <- fit_brm(Y ~ X, d, "mediator-total")
+bfit_direct <- fit_brm(Y ~ X + M, d, "mediator-direct")
+brms::fixef(bfit_total)
+#>              Estimate  Est.Error       Q2.5     Q97.5
+#> Intercept -0.06041316 0.04398421 -0.1454329 0.0231813
+#> X          2.11680743 0.06288038  1.9940391 2.2393343
+brms::fixef(bfit_direct)
+#>             Estimate  Est.Error       Q2.5      Q97.5
+#> Intercept -0.0527717 0.03159978 -0.1125121 0.01013037
+#> X          1.0906110 0.04996126  0.9937844 1.18425442
+#> M          1.0302106 0.02333561  0.9868523 1.07736470
+```
+
+Bayesian G-computation does the same steps as the frequentist version,
+once for each posterior draw: it predicts every outcome with `X` set to
+1 and to 0 and averages the difference. This gives a posterior
+distribution of the average treatment effect.
+
+``` r
+
+posterior_ate <- function(fit, data) {
+  ey1 <- brms::posterior_epred(fit, newdata = transform(data, X = 1))
+  ey0 <- brms::posterior_epred(fit, newdata = transform(data, X = 0))
+  rowMeans(ey1 - ey0)
+}
+
+ate_draws <- rbind(
+  data.frame(model = "Y ~ X (total effect)", ate = posterior_ate(bfit_total, d)),
+  data.frame(model = "Y ~ X + M (direct effect)", ate = posterior_ate(bfit_direct, d))
+)
+aggregate(ate ~ model, data = ate_draws,
+          FUN = function(x) round(quantile(x, c(0.025, 0.5, 0.975)), 2))
+#>                       model ate.2.5% ate.50% ate.97.5%
+#> 1      Y ~ X (total effect)     1.99    2.12      2.24
+#> 2 Y ~ X + M (direct effect)     0.99    1.09      1.18
+```
+
+``` r
+
+ggplot(ate_draws, aes(x = ate, fill = model)) +
+  geom_density(alpha = 0.6, colour = NA) +
+  geom_vline(xintercept = c(1, 2), linetype = "dashed") +
+  labs(x = "Posterior effect of X on Y", y = "Density", fill = NULL) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+![](classic-mediator_files/figure-html/brms-plot-1.png)
+
+The posterior for the model without `M` is centred on the total effect
+(2). The posterior for the model with `M` is centred on the direct
+effect (1).
+
+## Summary
+
+- The minimal adjustment set for the total effect of `X` on `Y` is
+  empty.
+- Adjusting for a mediator closes the indirect path. The estimate is
+  then the direct effect, which is not the total effect.
+- G-computation, IPW and Bayesian G-computation all recover the total
+  effect when the adjustment set comes from the DAG.
