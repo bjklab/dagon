@@ -1,0 +1,197 @@
+---
+title: "M-bias"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{M-bias}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>",
+                      fig.width = 5, fig.height = 3.5, fig.align = "center")
+# The Bayesian sections need brms (and a working Stan backend); they are
+# skipped when brms is not installed. cmdstanr is used when CmdStan is
+# installed, and rstan otherwise.
+run_brms <- requireNamespace("brms", quietly = TRUE)
+has_cmdstan <- requireNamespace("cmdstanr", quietly = TRUE) &&
+  !is.null(cmdstanr::cmdstan_version(error_on_NA = FALSE))
+options(brms.backend = if (has_cmdstan) "cmdstanr" else "rstan")
+```
+
+In M-bias, a variable `M` is a collider between an unobserved cause of the
+exposure (`U1`) and an unobserved cause of the outcome (`U2`). `M` is
+associated with both `X` and `Y`, so it can look like a confounder. It is
+not one: the path `X <- U1 -> M <- U2 -> Y` is closed at `M` until `M` is
+adjusted for.
+
+This vignette starts from the DAG and works through each *dagon* function:
+drawing the DAG, listing its paths, simulating data, and estimating the
+effect with frequentist and Bayesian (*brms*) models.
+
+```{r packages, message = FALSE}
+library(dagon)
+library(dagitty)
+library(ggplot2)
+```
+
+# 1. Specify the DAG
+
+`U1` and `U2` are declared `[latent]`: they are not measured.
+
+```{r dag}
+m_bias_dag <- dagitty("dag {
+  U1 [latent]
+  U2 [latent]
+  X [exposure]
+  Y [outcome]
+
+  U1 -> X
+  U1 -> M
+  U2 -> M
+  U2 -> Y
+  X -> Y
+}")
+```
+
+# 2. Draw the DAG
+
+The latent variables are drawn as circled letters.
+
+```{r plot}
+plot_dag_custom(m_bias_dag)
+```
+
+# 3. Find open and closed paths
+
+The minimal adjustment set is empty: the only backdoor path is already closed
+at `M`.
+
+```{r paths}
+dag_paths_table(m_bias_dag)
+dag_paths_table(m_bias_dag, adjusted = TRUE)
+```
+
+Adjusting for `M` opens the M-bias path.
+
+```{r paths-m}
+dag_paths_table(m_bias_dag, adjustment_set = "M")
+```
+
+# 4. Simulate data
+
+The simulation includes the latent variables, so `d` has columns `U1` and
+`U2`. The models below leave them out, as if they were not measured. The
+binary `X` is simulated with `plogis()`. All path coefficients are 1, so the
+true effect of `X` on `Y` is 1.
+
+```{r sim}
+sim_code <- dag_to_sim_script(m_bias_dag, n = 2000, seed = 1747,
+                              binary_nodes = "X", outcome_type = "continuous")
+cat(sim_code)
+eval(parse(text = sim_code))
+```
+
+# 5. Frequentist estimation
+
+## G-computation
+
+`emit_gcomputation_script()` fits an outcome model on the minimal adjustment
+set, predicts each person's outcome with `X` set to 1 and to 0, and averages
+the difference. It adds a bootstrapped confidence interval.
+
+```{r gcomp}
+gcomp_code <- emit_gcomputation_script(m_bias_dag, n_bootstrap = 200)
+cat(gcomp_code)
+eval(parse(text = gcomp_code))
+```
+
+## Inverse probability weighting
+
+`emit_ipw_script()` weights each person by the inverse probability of the
+exposure they received, given the confounders. There are none here, so the
+weights are all 1 and the estimate is the difference in means.
+
+```{r ipw}
+eval(parse(text = emit_ipw_script(m_bias_dag, n_bootstrap = 200)))
+```
+
+## Adjusting for M
+
+Adjusting for `M` moves the estimate away from the true effect. If the latent
+variables could be measured, adjusting for `U1` or `U2` as well as `M` would
+close the path again.
+
+```{r lm}
+fits <- list(
+  "Y ~ X"          = lm(Y ~ X, data = d),
+  "Y ~ X + M"      = lm(Y ~ X + M, data = d),
+  "Y ~ X + M + U2" = lm(Y ~ X + M + U2, data = d)
+)
+t(sapply(fits, function(f) c(estimate = coef(f)[["X"]], confint(f)["X", ])))
+```
+
+# 6. Bayesian estimation with brms
+
+The same models are fitted with *brms*, using a weakly informative
+`normal(0, 2)` prior on the regression coefficients. Each fit is saved in
+`vignettes/brms-fits/` and reloaded when the vignette is rebuilt, so Stan only
+runs again if the data, formula, prior or Stan code change.
+
+```{r brms-helper, eval = run_brms}
+fit_brm <- function(formula, data, name) {
+  dir.create("brms-fits", showWarnings = FALSE)
+  brms::brm(formula, data = data,
+            prior = brms::prior(normal(0, 2), class = "b"),
+            chains = 2, cores = 2, iter = 2000, seed = 1747,
+            refresh = 0, silent = 2,
+            # Save the fit to brms-fits/<name>.rds and reload it on later
+            # builds; refit only if the data, formula, prior or Stan code change
+            file = file.path("brms-fits", name), file_refit = "on_change")
+}
+```
+
+```{r brms-fit, eval = run_brms, message = FALSE, warning = FALSE}
+bfit_correct <- fit_brm(Y ~ X, d, "m-bias-correct")
+bfit_m       <- fit_brm(Y ~ X + M, d, "m-bias-m")
+brms::fixef(bfit_correct)
+brms::fixef(bfit_m)
+```
+
+Bayesian G-computation does the same steps as the frequentist version, once
+for each posterior draw: it predicts every outcome with `X` set to 1 and to 0
+and averages the difference. This gives a posterior distribution of the
+average treatment effect.
+
+```{r brms-gcomp, eval = run_brms}
+posterior_ate <- function(fit, data) {
+  ey1 <- brms::posterior_epred(fit, newdata = transform(data, X = 1))
+  ey0 <- brms::posterior_epred(fit, newdata = transform(data, X = 0))
+  rowMeans(ey1 - ey0)
+}
+
+ate_draws <- rbind(
+  data.frame(model = "Y ~ X", ate = posterior_ate(bfit_correct, d)),
+  data.frame(model = "Y ~ X + M", ate = posterior_ate(bfit_m, d))
+)
+aggregate(ate ~ model, data = ate_draws,
+          FUN = function(x) round(quantile(x, c(0.025, 0.5, 0.975)), 2))
+```
+
+```{r brms-plot, eval = run_brms, fig.width = 6}
+ggplot(ate_draws, aes(x = ate, fill = model)) +
+  geom_density(alpha = 0.6, colour = NA) +
+  geom_vline(xintercept = 1, linetype = "dashed") +
+  labs(x = "Posterior effect of X on Y", y = "Density", fill = NULL) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+# Summary
+
+- `M` is associated with both `X` and `Y`, but it is a collider, not a
+  confounder.
+- The minimal adjustment set is empty, and adjusting for `M` opens
+  `X <- U1 -> M <- U2 -> Y`.
+- G-computation, IPW and Bayesian G-computation all recover the true effect
+  of 1 when `M` is left out.

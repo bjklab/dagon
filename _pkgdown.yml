@@ -1,0 +1,47 @@
+url: https://bjklab.github.io/dagon/
+
+template:
+  bootstrap: 5
+
+navbar:
+  structure:
+    left: [intro, reference, articles]
+    right: [search, github]
+
+reference:
+  - title: Draw a DAG
+    desc: >
+      Plot a DAG with observed variables as plain letters and latent
+      variables as circled letters.
+    contents:
+      - plot_dag_custom
+  - title: Find open and closed paths
+    desc: >
+      List every path between two variables, and whether it is open without
+      adjustment or after conditioning on an adjustment set.
+    contents:
+      - dag_paths_table
+  - title: Simulate data from a DAG
+    desc: >
+      Write an R script that simulates synthetic data from a DAG in
+      topological order, with named path coefficients.
+    contents:
+      - dag_to_sim_script
+  - title: Estimate causal effects
+    desc: >
+      Write R scripts that estimate the effect of an exposure on an outcome
+      by G-computation or inverse probability weighting, adjusting for a
+      minimal adjustment set from the DAG.
+    contents:
+      - emit_gcomputation_script
+      - emit_ipw_script
+
+articles:
+  - title: Classic DAG Structures
+    navbar: Classic DAG Structures
+    contents:
+      - classic-mediator
+      - classic-mediators
+      - classic-collider
+      - classic-m-bias
+      - classic-mundlak

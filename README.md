@@ -33,6 +33,10 @@ DAG as a *gt* table, marking each path as open or closed either without
 adjustment or after conditioning on an adjustment set, with open paths
 highlighted
 
+## Website
+
+Documentation and articles: <https://bjklab.github.io/dagon/>
+
 ## Installation
 
 ``` r
@@ -163,8 +167,12 @@ Five classic structures show why the adjustment set matters. In the
 first four, the total effect of `X` on `Y` needs no adjustment, and
 adjusting for the “obvious” extra variable gives a biased estimate. The
 fifth, group-level confounding, needs adjustment for a variable that is
-never measured. With every simulated path coefficient equal to 1, the
-true total effect is the number of directed paths from `X` to `Y`.
+never measured. Each structure has its own
+[article](https://bjklab.github.io/dagon/articles/) on the package
+website, working from the DAG through simulation to frequentist and
+Bayesian (*brms*) estimates. With every simulated path coefficient equal
+to 1, the true total effect is the number of directed paths from `X` to
+`Y`.
 
 ``` r
 library(dagon)

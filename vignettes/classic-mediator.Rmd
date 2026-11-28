@@ -1,0 +1,186 @@
+---
+title: "Single mediator"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Single mediator}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>",
+                      fig.width = 5, fig.height = 3.5, fig.align = "center")
+# The Bayesian sections need brms (and a working Stan backend); they are
+# skipped when brms is not installed. cmdstanr is used when CmdStan is
+# installed, and rstan otherwise.
+run_brms <- requireNamespace("brms", quietly = TRUE)
+has_cmdstan <- requireNamespace("cmdstanr", quietly = TRUE) &&
+  !is.null(cmdstanr::cmdstan_version(error_on_NA = FALSE))
+options(brms.backend = if (has_cmdstan) "cmdstanr" else "rstan")
+```
+
+A mediator lies on a causal path from the exposure to the outcome. Here `X`
+affects `Y` directly and through `M`. The total effect of `X` on `Y` needs no
+adjustment. Adjusting for `M` closes the indirect path and leaves only the
+direct effect, so it answers a different question.
+
+This vignette starts from the DAG and works through each *dagon* function:
+drawing the DAG, listing its paths, simulating data, and estimating the
+effect with frequentist and Bayesian (*brms*) models.
+
+```{r packages, message = FALSE}
+library(dagon)
+library(dagitty)
+library(ggplot2)
+```
+
+# 1. Specify the DAG
+
+```{r dag}
+mediator_dag <- dagitty("dag {
+  X [exposure]
+  Y [outcome]
+
+  X -> M -> Y
+  X -> Y
+}")
+```
+
+# 2. Draw the DAG
+
+All variables are observed, so all are drawn as plain letters.
+
+```{r plot}
+plot_dag_custom(mediator_dag)
+```
+
+# 3. Find open and closed paths
+
+Without adjustment, both causal paths from `X` to `Y` are open. There are no
+backdoor paths, so the minimal adjustment set is empty.
+
+```{r paths}
+dag_paths_table(mediator_dag)
+dag_paths_table(mediator_dag, adjusted = TRUE)
+```
+
+Adjusting for `M` closes the indirect path `X -> M -> Y`.
+
+```{r paths-m}
+dag_paths_table(mediator_dag, adjustment_set = "M")
+```
+
+# 4. Simulate data
+
+`dag_to_sim_script()` writes an R script that simulates data in topological
+order. Every path coefficient is 1, so the true total effect of `X` on `Y` is
+2 (1 directly plus 1 × 1 through `M`), and the true direct effect is 1.
+
+```{r sim}
+sim_code <- dag_to_sim_script(mediator_dag, n = 2000, seed = 1747,
+                              binary_nodes = "X", outcome_type = "continuous")
+cat(sim_code)
+eval(parse(text = sim_code))
+```
+
+# 5. Frequentist estimation
+
+## G-computation
+
+`emit_gcomputation_script()` fits an outcome model on the minimal adjustment
+set (here, none), predicts each person's outcome with `X` set to 1 and to 0,
+and averages the difference. It adds a bootstrapped confidence interval.
+
+```{r gcomp}
+gcomp_code <- emit_gcomputation_script(mediator_dag, n_bootstrap = 200)
+cat(gcomp_code)
+eval(parse(text = gcomp_code))
+```
+
+## Inverse probability weighting
+
+`emit_ipw_script()` weights each person by the inverse probability of the
+exposure they received, given the confounders. There are none here, so the
+weights are all 1 and the estimate is the difference in means.
+
+```{r ipw}
+eval(parse(text = emit_ipw_script(mediator_dag, n_bootstrap = 200)))
+```
+
+## Adjusting for the mediator
+
+Adding `M` to the regression gives the direct effect (about 1), not the total
+effect (about 2).
+
+```{r lm}
+fit_total  <- lm(Y ~ X, data = d)
+fit_direct <- lm(Y ~ X + M, data = d)
+rbind(total = confint(fit_total)["X", ], direct = confint(fit_direct)["X", ])
+```
+
+# 6. Bayesian estimation with brms
+
+The same two models are fitted with *brms*, using a weakly informative
+`normal(0, 2)` prior on the regression coefficients. Each fit is saved in
+`vignettes/brms-fits/` and reloaded when the vignette is rebuilt, so Stan only
+runs again if the data, formula, prior or Stan code change.
+
+```{r brms-helper, eval = run_brms}
+fit_brm <- function(formula, data, name) {
+  dir.create("brms-fits", showWarnings = FALSE)
+  brms::brm(formula, data = data,
+            prior = brms::prior(normal(0, 2), class = "b"),
+            chains = 2, cores = 2, iter = 2000, seed = 1747,
+            refresh = 0, silent = 2,
+            # Save the fit to brms-fits/<name>.rds and reload it on later
+            # builds; refit only if the data, formula, prior or Stan code change
+            file = file.path("brms-fits", name), file_refit = "on_change")
+}
+```
+
+```{r brms-fit, eval = run_brms, message = FALSE, warning = FALSE}
+bfit_total  <- fit_brm(Y ~ X, d, "mediator-total")
+bfit_direct <- fit_brm(Y ~ X + M, d, "mediator-direct")
+brms::fixef(bfit_total)
+brms::fixef(bfit_direct)
+```
+
+Bayesian G-computation does the same steps as the frequentist version, once
+for each posterior draw: it predicts every outcome with `X` set to 1 and to 0
+and averages the difference. This gives a posterior distribution of the
+average treatment effect.
+
+```{r brms-gcomp, eval = run_brms}
+posterior_ate <- function(fit, data) {
+  ey1 <- brms::posterior_epred(fit, newdata = transform(data, X = 1))
+  ey0 <- brms::posterior_epred(fit, newdata = transform(data, X = 0))
+  rowMeans(ey1 - ey0)
+}
+
+ate_draws <- rbind(
+  data.frame(model = "Y ~ X (total effect)", ate = posterior_ate(bfit_total, d)),
+  data.frame(model = "Y ~ X + M (direct effect)", ate = posterior_ate(bfit_direct, d))
+)
+aggregate(ate ~ model, data = ate_draws,
+          FUN = function(x) round(quantile(x, c(0.025, 0.5, 0.975)), 2))
+```
+
+```{r brms-plot, eval = run_brms, fig.width = 6}
+ggplot(ate_draws, aes(x = ate, fill = model)) +
+  geom_density(alpha = 0.6, colour = NA) +
+  geom_vline(xintercept = c(1, 2), linetype = "dashed") +
+  labs(x = "Posterior effect of X on Y", y = "Density", fill = NULL) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+The posterior for the model without `M` is centred on the total effect (2).
+The posterior for the model with `M` is centred on the direct effect (1).
+
+# Summary
+
+- The minimal adjustment set for the total effect of `X` on `Y` is empty.
+- Adjusting for a mediator closes the indirect path. The estimate is then the
+  direct effect, which is not the total effect.
+- G-computation, IPW and Bayesian G-computation all recover the total effect
+  when the adjustment set comes from the DAG.

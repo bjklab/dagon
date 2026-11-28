@@ -1,0 +1,224 @@
+---
+title: "Group-level confounding (Mundlak machine)"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Group-level confounding (Mundlak machine)}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>",
+                      fig.width = 5, fig.height = 3.5, fig.align = "center")
+# The Bayesian sections need brms (and a working Stan backend); they are
+# skipped when brms is not installed. cmdstanr is used when CmdStan is
+# installed, and rstan otherwise.
+run_brms <- requireNamespace("brms", quietly = TRUE)
+has_cmdstan <- requireNamespace("cmdstanr", quietly = TRUE) &&
+  !is.null(cmdstanr::cmdstan_version(error_on_NA = FALSE))
+options(brms.backend = if (has_cmdstan) "cmdstanr" else "rstan")
+```
+
+Individuals are often nested in groups, such as sites, schools or hospitals.
+When an unobserved trait of the group causes both the exposure and the
+outcome, it confounds their relationship, and because it is unobserved, it
+cannot be adjusted for directly. Because the trait is constant within each
+group, its effect on `X` is captured by the group mean of `X`. Adding that
+group mean to the model is the Mundlak device (Bendixen & Purzycki, 2026,
+Chapter 7; Mundlak, 1978).
+
+This vignette starts from the DAG and works through each *dagon* function:
+drawing the DAG, listing its paths, and simulating data. It then estimates
+the effect with frequentist and Bayesian (*brms*) models, including a
+multilevel Mundlak model.
+
+```{r packages, message = FALSE}
+library(dagon)
+library(dagitty)
+library(ggplot2)
+```
+
+# 1. Specify the DAG
+
+`U` is an unobserved group-level trait. `Z` is an observed group-level cause
+of `Y`. The DAG does not show the grouping itself, only which variables vary
+by group (`U` and `Z`).
+
+```{r dag}
+mundlak_dag <- dagitty("dag {
+  U [latent]
+  X [exposure]
+  Y [outcome]
+
+  U -> X
+  U -> Y
+  Z -> Y
+  X -> Y
+}")
+```
+
+# 2. Draw the DAG
+
+```{r plot}
+plot_dag_custom(mundlak_dag)
+```
+
+# 3. Find open and closed paths
+
+The backdoor path `X <- U -> Y` is open, and adjusting for the observed `Z`
+does not close it.
+
+```{r paths}
+dag_paths_table(mundlak_dag)
+dag_paths_table(mundlak_dag, adjustment_set = "Z")
+```
+
+`U` is latent, so no valid adjustment set exists. With `adjusted = TRUE`,
+`dag_paths_table()` warns and shows the unadjusted paths.
+
+```{r paths-adj}
+dag_paths_table(mundlak_dag, adjusted = TRUE)
+```
+
+# 4. Simulate data
+
+`dag_to_sim_script()` simulates independent rows, so it draws a separate `U`
+and `Z` for every person.
+
+```{r sim-script}
+cat(dag_to_sim_script(mundlak_dag, n = 500, outcome_type = "continuous"))
+```
+
+For grouped data, the same script is adapted by hand: `U` and `Z` are drawn
+once per group, then given to everyone in that group. As in the book's
+simulation, there are 500 people in 30 groups. All path coefficients are 1,
+so the true effect of `X` on `Y` is 1.
+
+```{r sim}
+set.seed(1747)
+n_groups <- 30
+n        <- 500
+
+b_U_X <- 1.0
+b_U_Y <- 1.0
+b_Z_Y <- 1.0
+b_X_Y <- 1.0
+
+G <- sample(seq_len(n_groups), n, replace = TRUE)  # group membership
+U <- rnorm(n_groups)                               # unobserved group trait
+Z <- rnorm(n_groups)                               # observed group trait
+
+d <- data.frame(G = G, Z = Z[G])
+d$X <- U[G] * b_U_X + rnorm(n)
+d$Y <- d$X * b_X_Y + U[G] * b_U_Y + d$Z * b_Z_Y + rnorm(n)
+
+# The Mundlak term: the group mean of the exposure
+d$Xbar <- ave(d$X, d$G)
+head(d)
+```
+
+# 5. Frequentist estimation
+
+## What the DAG-based scripts can and cannot do
+
+`emit_gcomputation_script()` warns that no valid adjustment set exists. The
+script it writes adjusts for nothing, so its estimate is confounded by `U`.
+
+```{r gcomp}
+gcomp_code <- emit_gcomputation_script(mundlak_dag, include_bootstrap = FALSE)
+eval(parse(text = gcomp_code))
+```
+
+## Naive, fixed effects and Mundlak regressions
+
+- **Naive** (`Y ~ X + Z`): biased, because `X <- U -> Y` is open.
+- **Fixed effects** (`Y ~ X + factor(G)`): one intercept per group absorbs
+  `U`, but it also absorbs `Z`, whose effect can no longer be estimated.
+- **Mundlak** (`Y ~ X + Xbar + Z`): the group mean `Xbar` absorbs the part of
+  `X` that `U` explains. The coefficient on `X` equals the fixed-effects
+  estimate, and `Z` stays in the model.
+
+```{r lm}
+fits <- list(
+  "Naive: Y ~ X + Z"             = lm(Y ~ X + Z, data = d),
+  "Fixed effects: Y ~ X + G"     = lm(Y ~ X + factor(G), data = d),
+  "Mundlak: Y ~ X + Xbar + Z"    = lm(Y ~ X + Xbar + Z, data = d)
+)
+t(sapply(fits, function(f) c(estimate = coef(f)[["X"]], confint(f)["X", ])))
+```
+
+# 6. Bayesian estimation with brms
+
+The book fits these models with *brms*. A multilevel model with a random
+intercept for each group partly pools the group intercepts. Without the
+Mundlak term it is still biased, because the random intercepts are assumed to
+be unrelated to `X`. Adding `Xbar` removes that bias.
+
+Each fit is saved in `vignettes/brms-fits/` and reloaded when the vignette is
+rebuilt, so Stan only runs again if the data, formula, prior or Stan code
+change.
+
+```{r brms-helper, eval = run_brms}
+fit_brm <- function(formula, data, name) {
+  dir.create("brms-fits", showWarnings = FALSE)
+  brms::brm(formula, data = data,
+            prior = brms::prior(normal(0, 2), class = "b"),
+            chains = 2, cores = 2, iter = 2000, seed = 1747,
+            refresh = 0, silent = 2,
+            # Save the fit to brms-fits/<name>.rds and reload it on later
+            # builds; refit only if the data, formula, prior or Stan code change
+            file = file.path("brms-fits", name), file_refit = "on_change")
+}
+```
+
+```{r brms-fit, eval = run_brms, message = FALSE, warning = FALSE}
+bfit_naive   <- fit_brm(Y ~ X + Z, d, "mundlak-naive")
+bfit_ranef   <- fit_brm(Y ~ X + Z + (1 | G), d, "mundlak-ranef")
+bfit_mundlak <- fit_brm(Y ~ X + Xbar + Z + (1 | G), d, "mundlak-mundlak")
+brms::fixef(bfit_mundlak)
+```
+
+`X` is continuous here, so its effect is the coefficient `b_X`, and its
+posterior draws are compared directly.
+
+```{r brms-draws, eval = run_brms}
+b_x_draws <- function(fit) brms::as_draws_df(fit)$b_X
+
+ate_draws <- rbind(
+  data.frame(model = "Naive: Y ~ X + Z", ate = b_x_draws(bfit_naive)),
+  data.frame(model = "Random intercepts: + (1 | G)", ate = b_x_draws(bfit_ranef)),
+  data.frame(model = "Mundlak: + Xbar + (1 | G)", ate = b_x_draws(bfit_mundlak))
+)
+aggregate(ate ~ model, data = ate_draws,
+          FUN = function(x) round(quantile(x, c(0.025, 0.5, 0.975)), 2))
+```
+
+```{r brms-plot, eval = run_brms, fig.width = 6}
+ggplot(ate_draws, aes(x = ate, fill = model)) +
+  geom_density(alpha = 0.6, colour = NA) +
+  geom_vline(xintercept = 1, linetype = "dashed") +
+  labs(x = "Posterior coefficient of X", y = "Density", fill = NULL) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+The naive posterior is centred well above 1. The random-intercepts posterior
+is closer but still biased. The Mundlak posterior is centred near the true
+effect, and the model still estimates the effect of `Z`.
+
+# Summary
+
+- An unobserved group-level confounder leaves `X <- U -> Y` open, and no
+  valid adjustment set exists in the DAG.
+- `U` is constant within groups, so the within-group variation in `X` is not
+  confounded by it. The group mean `Xbar` absorbs the between-group part.
+- The Mundlak model, frequentist or Bayesian multilevel, recovers the true
+  effect while still estimating group-level covariates such as `Z`.
+
+# References
+
+- Bendixen T, Purzycki BG (2026). *The Data Analyst's Guide to Cause and
+  Effect*. Sage. Chapter 7, "Multilevel Modelling and Mundlak's Legacy".
+  <https://theissbendixen.com/dag-book/chapter-7.html>
+- Mundlak Y (1978). On the pooling of time series and cross section data.
+  *Econometrica*, 46(1), 69-85. <https://doi.org/10.2307/1913646>

@@ -15,7 +15,8 @@ Description: Draws causal directed acyclic graphs (DAGs) with observed
     <https://theissbendixen.com/dag-book/>) and McElreath (2020)
     "Statistical Rethinking" <doi:10.1201/9780429029608> (companion
     'rethinking' package <https://github.com/rmcelreath/rethinking>).
-URL: https://github.com/bjklab/dagon
+URL: https://bjklab.github.io/dagon/, https://github.com/bjklab/dagon
+BugReports: https://github.com/bjklab/dagon/issues
 Depends:
     R (>= 4.1)
 Imports:
@@ -25,7 +26,11 @@ Imports:
     gt
 Suggests:
     boot,
+    brms,
+    knitr,
+    rmarkdown,
     testthat (>= 3.0.0)
+VignetteBuilder: knitr
 Config/testthat/edition: 3
 License: MIT + file LICENSE
 Encoding: UTF-8

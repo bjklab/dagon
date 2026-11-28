@@ -6,3 +6,8 @@
 ^\.Rproj\.user$
 ^.*\.tar\.gz$
 ^.*\.Rcheck$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+^\.github$
+^\.claude$
