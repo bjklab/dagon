@@ -36,14 +36,19 @@ library(ggplot2)
 
 # 1. Specify the DAG
 
+Each node's `pos="x,y"` attribute sets where `plot_dag_custom()` draws it:
+the exposure `X` on the left, the outcome `Y` on the right, and the other
+variables in between (a larger `y` is drawn higher).
+
 ```{r dag}
-collider_dag <- dagitty("dag {
-  X [exposure]
-  Y [outcome]
+collider_dag <- dagitty('dag {
+  X [exposure, pos="0,0"]
+  C [pos="1,-1"]
+  Y [outcome, pos="2,0"]
 
   X -> C <- Y
   X -> Y
-}")
+}')
 ```
 
 # 2. Draw the DAG
@@ -171,7 +176,7 @@ ggplot(ate_draws, aes(x = ate, fill = model)) +
 ```
 
 More data or a stronger prior does not fix this. The posterior for the model
-with `C` is precise, and it is centred on the wrong value.
+with `C` is precise, and it is centered on the wrong value.
 
 # Summary
 

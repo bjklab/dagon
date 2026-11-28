@@ -1,7 +1,7 @@
 Package: dagon
 Type: Package
 Title: Plotting and Simulating Data from Causal DAGs
-Version: 0.1.0
+Version: 0.1.1
 Authors@R:
     person("Brendan J.", "Kelly", , "brendank@upenn.edu", role = c("aut", "cre", "cph"))
 Description: Draws causal directed acyclic graphs (DAGs) with observed
@@ -27,10 +27,12 @@ Imports:
 Suggests:
     boot,
     brms,
+    cmdstanr,
     knitr,
     rmarkdown,
     testthat (>= 3.0.0)
 VignetteBuilder: knitr
+Additional_repositories: https://stan-dev.r-universe.dev
 Config/testthat/edition: 3
 License: MIT + file LICENSE
 Encoding: UTF-8

@@ -36,14 +36,19 @@ library(ggplot2)
 
 # 1. Specify the DAG
 
+Each node's `pos="x,y"` attribute sets where `plot_dag_custom()` draws it:
+the exposure `X` on the left, the outcome `Y` on the right, and the other
+variables in between (a larger `y` is drawn higher).
+
 ```{r dag}
-mediator_dag <- dagitty("dag {
-  X [exposure]
-  Y [outcome]
+mediator_dag <- dagitty('dag {
+  X [exposure, pos="0,0"]
+  M [pos="1,1"]
+  Y [outcome, pos="2,0"]
 
   X -> M -> Y
   X -> Y
-}")
+}')
 ```
 
 # 2. Draw the DAG
@@ -174,8 +179,8 @@ ggplot(ate_draws, aes(x = ate, fill = model)) +
   theme(legend.position = "bottom")
 ```
 
-The posterior for the model without `M` is centred on the total effect (2).
-The posterior for the model with `M` is centred on the direct effect (1).
+The posterior for the model without `M` is centered on the total effect (2).
+The posterior for the model with `M` is centered on the direct effect (1).
 
 # Summary
 

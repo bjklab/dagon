@@ -26,7 +26,9 @@ Companion R package 'rethinking': \url{https://github.com/rmcelreath/rethinking}
 \seealso{
 Useful links:
 \itemize{
+  \item \url{https://bjklab.github.io/dagon/}
   \item \url{https://github.com/bjklab/dagon}
+  \item Report bugs at \url{https://github.com/bjklab/dagon/issues}
 }
 
 }
