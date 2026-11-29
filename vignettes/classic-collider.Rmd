@@ -98,7 +98,7 @@ there are two ways to set them:
 path coefficients are 1, so the true effect of `X` on `Y` is 1.
 
 ```{r sim}
-sim_code <- dag_to_sim_script(collider_dag, n = 2000, seed = 1747,
+sim_code <- dag_to_sim_script(collider_dag, n = 2000, seed = 16,
                               binary_nodes = "X", outcome_type = "continuous")
 cat(sim_code)
 eval(parse(text = sim_code))
@@ -111,7 +111,7 @@ Here the true effect of `X` on `Y` is 0.5, and `Y` has a stronger effect on
 
 ```{r sim-custom}
 my_coefficients <- list(b_X_Y = 0.5, "Y -> C" = 2)
-custom_code <- dag_to_sim_script(collider_dag, n = 10000, seed = 1747,
+custom_code <- dag_to_sim_script(collider_dag, n = 10000, seed = 16,
                                  binary_nodes = "X", outcome_type = "continuous",
                                  coefficients = my_coefficients)
 cat(custom_code)
@@ -184,7 +184,7 @@ fit_brm <- function(formula, data, name) {
   dir.create("brms-fits", showWarnings = FALSE)
   brms::brm(formula, data = data,
             prior = brms::prior(normal(0, 2), class = "b"),
-            chains = 2, cores = 2, iter = 2000, seed = 1747,
+            chains = 2, cores = 2, iter = 2000, seed = 16,
             refresh = 0, silent = 2,
             # Save the fit to brms-fits/<name>.rds and reload it on later
             # builds; refit only if the data, formula, prior or Stan code change

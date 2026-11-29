@@ -100,7 +100,7 @@ Every path coefficient is 1, so the true total effect of `X` on `Y` is
 2 (1 directly plus 1 × 1 through `M`), and the true direct effect is 1.
 
 ```{r sim}
-sim_code <- dag_to_sim_script(mediator_dag, n = 2000, seed = 1747,
+sim_code <- dag_to_sim_script(mediator_dag, n = 2000, seed = 16,
                               binary_nodes = "X", outcome_type = "continuous")
 cat(sim_code)
 eval(parse(text = sim_code))
@@ -114,7 +114,7 @@ stronger (2), and the direct effect is 0.5. The true total effect is
 
 ```{r sim-custom}
 my_coefficients <- list(b_X_M = 0.5, b_M_Y = 2, b_X_Y = 0.5)
-custom_code <- dag_to_sim_script(mediator_dag, n = 10000, seed = 1747,
+custom_code <- dag_to_sim_script(mediator_dag, n = 10000, seed = 16,
                                  binary_nodes = "X", outcome_type = "continuous",
                                  coefficients = my_coefficients)
 cat(custom_code)
@@ -188,7 +188,7 @@ fit_brm <- function(formula, data, name) {
   dir.create("brms-fits", showWarnings = FALSE)
   brms::brm(formula, data = data,
             prior = brms::prior(normal(0, 2), class = "b"),
-            chains = 2, cores = 2, iter = 2000, seed = 1747,
+            chains = 2, cores = 2, iter = 2000, seed = 16,
             refresh = 0, silent = 2,
             # Save the fit to brms-fits/<name>.rds and reload it on later
             # builds; refit only if the data, formula, prior or Stan code change

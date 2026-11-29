@@ -42,7 +42,7 @@
 #' @param outcome Character string naming the outcome. If `NULL`, the variable
 #'   marked `[outcome]` in the DAG is used.
 #' @param n Sample size for the simulated data (default: 2000).
-#' @param seed Random seed for the simulated data (default: 1747).
+#' @param seed Random seed for the simulated data (default: 16).
 #' @param include_brms Logical. If `TRUE` (the default), the report includes
 #'   the Bayesian (*brms*) section, which runs when the report is rendered if
 #'   *brms* is installed. If `FALSE`, that section is left out.
@@ -92,7 +92,7 @@ dag_to_report <- function(dag,
                           exposure = NULL,
                           outcome = NULL,
                           n = 2000,
-                          seed = 1747,
+                          seed = 16,
                           include_brms = TRUE,
                           overwrite = FALSE) {
 
@@ -366,7 +366,7 @@ report_lines <- function(dag_text, coef_text, exposure, outcome, n, seed,
       sprintf("  dir.create(\"%s\", showWarnings = FALSE)", fits_dir),
       "  brms::brm(formula, data = data,",
       "            prior = brms::prior(normal(0, 5), class = \"b\"),",
-      "            chains = 2, cores = 2, iter = 2000, seed = 1747,",
+      "            chains = 2, cores = 2, iter = 2000, seed = 16,",
       "            refresh = 0, silent = 2,",
       sprintf("            file = file.path(\"%s\", name), file_refit = \"on_change\")", fits_dir),
       "}",

@@ -128,7 +128,7 @@ not listed are 1.
 
 ```{r sim-fun}
 simulate_groups <- function(coefficients = list(), n_groups = 30, n = 500,
-                            seed = 1747) {
+                            seed = 16) {
   b <- modifyList(list(b_U_X = 1, b_U_Y = 1, b_Z_Y = 1, b_X_Y = 1),
                   coefficients)
   set.seed(seed)
@@ -204,8 +204,8 @@ t(sapply(fits, function(f) c(estimate = coef(f)[["X"]], confint(f)["X", ])))
 
 The book fits these models with *brms*. A multilevel model with a random
 intercept for each group partly pools the group intercepts. Without the
-Mundlak term it is still biased, because the random intercepts are assumed to
-be unrelated to `X`. Adding `Xbar` removes that bias.
+Mundlak term it can still be biased, because the random intercepts are
+assumed to be unrelated to `X`. Adding `Xbar` removes that bias.
 
 Each fit is saved in `vignettes/brms-fits/` and reloaded when the vignette is
 rebuilt, so Stan only runs again if the data, formula, prior or Stan code
@@ -216,7 +216,7 @@ fit_brm <- function(formula, data, name) {
   dir.create("brms-fits", showWarnings = FALSE)
   brms::brm(formula, data = data,
             prior = brms::prior(normal(0, 2), class = "b"),
-            chains = 2, cores = 2, iter = 2000, seed = 1747,
+            chains = 2, cores = 2, iter = 2000, seed = 16,
             refresh = 0, silent = 2,
             # Save the fit to brms-fits/<name>.rds and reload it on later
             # builds; refit only if the data, formula, prior or Stan code change
@@ -256,8 +256,11 @@ ggplot(ate_draws, aes(x = ate, fill = model)) +
 ```
 
 The naive posterior is centered well above 1. The random-intercepts posterior
-is closer but still biased. The Mundlak posterior is centered near the true
-effect, and the model still estimates the effect of `Z`.
+is closer to the truth, because partial pooling absorbs much of each group's
+confounding, but it can still be pulled towards the naive estimate: how far
+depends on the group sizes and on how much `U` varies between groups. The
+Mundlak posterior is centered near the true effect, and the model still
+estimates the effect of `Z`.
 
 # Summary
 

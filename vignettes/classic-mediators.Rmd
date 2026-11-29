@@ -101,7 +101,7 @@ there are two ways to set them:
 All path coefficients are 1, so the true total effect of `X` on `Y` is 3.
 
 ```{r sim}
-sim_code <- dag_to_sim_script(mediators_dag, n = 2000, seed = 1747,
+sim_code <- dag_to_sim_script(mediators_dag, n = 2000, seed = 16,
                               binary_nodes = "X", outcome_type = "continuous")
 cat(sim_code)
 eval(parse(text = sim_code))
@@ -115,7 +115,7 @@ total effect is just the direct effect, 0.25.
 
 ```{r sim-custom}
 my_coefficients <- list(b_X_M1 = 2, b_M1_Y = 0.5, b_X_M2 = -1, b_M2_Y = 1, b_X_Y = 0.25)
-custom_code <- dag_to_sim_script(mediators_dag, n = 10000, seed = 1747,
+custom_code <- dag_to_sim_script(mediators_dag, n = 10000, seed = 16,
                                  binary_nodes = "X", outcome_type = "continuous",
                                  coefficients = my_coefficients)
 cat(custom_code)
@@ -139,8 +139,11 @@ eval(parse(text = emit_gcomputation_script(mediators_dag, include_bootstrap = FA
 coef(lm(Y ~ X + M1, data = custom_env$d))[["X"]]
 ```
 
-Adjusting for `M1` alone gives about 0.25 − 1 = −0.75: dropping one
-indirect path can even flip the sign of the estimate. The rest of this vignette uses `d`, the data simulated with the default
+Adjusting for `M1` alone removes only the positive indirect path, so the
+estimate targets 0.25 − 1 = −0.75: dropping one indirect path can even flip
+the sign of the estimate.
+
+The rest of this vignette uses `d`, the data simulated with the default
 coefficients.
 
 # 5. Frequentist estimation
@@ -192,7 +195,7 @@ fit_brm <- function(formula, data, name) {
   dir.create("brms-fits", showWarnings = FALSE)
   brms::brm(formula, data = data,
             prior = brms::prior(normal(0, 2), class = "b"),
-            chains = 2, cores = 2, iter = 2000, seed = 1747,
+            chains = 2, cores = 2, iter = 2000, seed = 16,
             refresh = 0, silent = 2,
             # Save the fit to brms-fits/<name>.rds and reload it on later
             # builds; refit only if the data, formula, prior or Stan code change

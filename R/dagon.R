@@ -337,7 +337,7 @@ format_coefficient <- function(x) {
 #' @param dag A `dagitty` object, or a character string specifying a DAG in
 #'   dagitty syntax.
 #' @param n Sample size to include in the generated script (default: 1e4).
-#' @param seed Random seed to set in the generated script (default: 1747).
+#' @param seed Random seed to set in the generated script (default: 16).
 #' @param binary_nodes Character vector of variable names to treat as binary.
 #' @param outcome_type One of `"both"`, `"continuous"`, or `"binary"`. Controls
 #'   how designated outcomes are simulated. With `"both"`, each outcome `Y` is
@@ -380,7 +380,7 @@ format_coefficient <- function(x) {
 #' sim_code <- dag_to_sim_script(
 #'   dag = dag_example,
 #'   n = 10000,
-#'   seed = 1747,
+#'   seed = 16,
 #'   outcome_type = "both"
 #' )
 #'
@@ -426,7 +426,7 @@ format_coefficient <- function(x) {
 #' @export
 dag_to_sim_script <- function(dag,
                               n = 10000,
-                              seed = 1747,
+                              seed = 16,
                               binary_nodes = character(0),
                               outcome_type = c("both", "continuous", "binary"),
                               coefficients = NULL) {

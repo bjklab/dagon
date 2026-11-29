@@ -92,7 +92,7 @@ test_that("group-level confounding has no adjustment set but Mundlak recovers th
   expect_warning(dag_paths_table(mundlak_dag, adjusted = TRUE),
                  "No valid adjustment set")
 
-  set.seed(1747)
+  set.seed(16)
   n_groups <- 30
   n <- 1500
   G <- sample(seq_len(n_groups), n, replace = TRUE)

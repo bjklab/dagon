@@ -8,7 +8,7 @@ test_that("dag_to_sim_script returns a single character string", {
   s <- dag_to_sim_script("dag { X -> Y }")
   expect_type(s, "character")
   expect_length(s, 1)
-  expect_match(s, "set.seed(1747)", fixed = TRUE)
+  expect_match(s, "set.seed(16)", fixed = TRUE)
   expect_match(s, "n <- 1e+04", fixed = TRUE)
   expect_match(s, "b_X_Y <- 1.0", fixed = TRUE)
 })

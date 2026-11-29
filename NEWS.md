@@ -1,3 +1,17 @@
+# dagon 0.1.4
+
+## Breaking changes
+
+* The default `seed` of `dag_to_sim_script()` and `dag_to_report()` is now 16
+  (it was 1747), so code that relies on the default simulates different data.
+  Pass `seed = 1747` to reproduce earlier results. The seed in reports
+  written by `dag_to_report()` for the *brms* fits is also 16.
+
+## Documentation
+
+* The vignettes use seed 16 for their simulations and *brms* fits, and their
+  saved *brms* fits have been refitted. The README examples also use seed 16.
+
 # dagon 0.1.3
 
 ## New features

@@ -11,7 +11,7 @@ dag_to_report(
   exposure = NULL,
   outcome = NULL,
   n = 2000,
-  seed = 1747,
+  seed = 16,
   include_brms = TRUE,
   overwrite = FALSE
 )
@@ -41,7 +41,7 @@ marked \verb{[outcome]} in the DAG is used.}
 
 \item{n}{Sample size for the simulated data (default: 2000).}
 
-\item{seed}{Random seed for the simulated data (default: 1747).}
+\item{seed}{Random seed for the simulated data (default: 16).}
 
 \item{include_brms}{Logical. If \code{TRUE} (the default), the report includes
 the Bayesian (\emph{brms}) section, which runs when the report is rendered if

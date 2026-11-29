@@ -7,7 +7,7 @@
 dag_to_sim_script(
   dag,
   n = 10000,
-  seed = 1747,
+  seed = 16,
   binary_nodes = character(0),
   outcome_type = c("both", "continuous", "binary"),
   coefficients = NULL
@@ -19,7 +19,7 @@ dagitty syntax.}
 
 \item{n}{Sample size to include in the generated script (default: 1e4).}
 
-\item{seed}{Random seed to set in the generated script (default: 1747).}
+\item{seed}{Random seed to set in the generated script (default: 16).}
 
 \item{binary_nodes}{Character vector of variable names to treat as binary.}
 
@@ -73,7 +73,7 @@ dag_example <- dagitty::dagitty("dag {
 sim_code <- dag_to_sim_script(
   dag = dag_example,
   n = 10000,
-  seed = 1747,
+  seed = 16,
   outcome_type = "both"
 )
 
