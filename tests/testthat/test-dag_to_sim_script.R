@@ -75,3 +75,56 @@ test_that("invalid arguments are rejected", {
   expect_error(dag_to_sim_script("dag { X -> Y }", seed = "a"), "`seed`")
   expect_error(dag_to_sim_script("dag { X -> Y }", binary_nodes = 1), "binary_nodes")
 })
+
+test_that("path coefficients can be set with a named list", {
+  dag <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"
+  s <- dag_to_sim_script(dag, coefficients = list(b_X_M = 0.5, b_X_Y = -2))
+  expect_match(s, "b_X_M <- 0.5", fixed = TRUE)
+  expect_match(s, "b_X_Y <- -2.0", fixed = TRUE)
+  # Unlisted paths keep the default of 1
+  expect_match(s, "b_M_Y <- 1.0", fixed = TRUE)
+})
+
+test_that("coefficients accept path names and named numeric vectors", {
+  dag <- "dag { X -> M -> Y; X -> Y }"
+  s1 <- dag_to_sim_script(dag, coefficients = list("X -> M" = 0.25, "M->Y" = 3))
+  expect_match(s1, "b_X_M <- 0.25", fixed = TRUE)
+  expect_match(s1, "b_M_Y <- 3.0", fixed = TRUE)
+  s2 <- dag_to_sim_script(dag, coefficients = c(b_X_M = 0.25, "M -> Y" = 3))
+  expect_identical(s1, s2)
+})
+
+test_that("supplied coefficients are recovered from the simulated data", {
+  dag <- "dag { X [exposure]; Y [outcome]; Z -> X; Z -> Y; X -> Y }"
+  s <- dag_to_sim_script(dag, n = 20000, seed = 1, outcome_type = "continuous",
+                         coefficients = list(b_X_Y = 0.5, b_Z_X = 2, b_Z_Y = -1))
+  env <- run_script(s)
+  fit <- stats::lm(Y ~ X + Z, data = env$d)
+  expect_equal(unname(stats::coef(fit)[c("X", "Z")]), c(0.5, -1), tolerance = 0.05)
+})
+
+test_that("default and NULL coefficients give the same script", {
+  dag <- "dag { X -> Y }"
+  expect_identical(dag_to_sim_script(dag),
+                   dag_to_sim_script(dag, coefficients = list()))
+  expect_identical(dag_to_sim_script(dag),
+                   dag_to_sim_script(dag, coefficients = NULL))
+})
+
+test_that("invalid coefficients give informative errors", {
+  dag <- "dag { X -> M -> Y; X -> Y }"
+  expect_error(dag_to_sim_script(dag, coefficients = list(b_Y_X = 1)),
+               "not matching a directed path.*b_Y_X")
+  expect_error(dag_to_sim_script(dag, coefficients = list(0.5)),
+               "must be named")
+  expect_error(dag_to_sim_script(dag, coefficients = list(b_X_Y = "a")),
+               "single finite number")
+  expect_error(dag_to_sim_script(dag, coefficients = list(b_X_Y = c(1, 2))),
+               "single finite number")
+  expect_error(dag_to_sim_script(dag, coefficients = list(b_X_Y = NA_real_)),
+               "single finite number")
+  expect_error(dag_to_sim_script(dag, coefficients = list(b_X_Y = 1, "X -> Y" = 2)),
+               "more than one value for: b_X_Y")
+  expect_error(dag_to_sim_script(dag, coefficients = "b_X_Y"),
+               "named list or named numeric vector")
+})

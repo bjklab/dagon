@@ -19,8 +19,8 @@ It includes:
   a blank white background
 - `dag_to_sim_script()`, which writes an executable R script that
   simulates synthetic data from a DAG in topological order, with named
-  path coefficients, Gaussian noise for continuous variables, and
-  `plogis()` for binary variables
+  path coefficients (1 by default, or set with a named list), Gaussian
+  noise for continuous variables, and `plogis()` for binary variables
 - `emit_gcomputation_script()`, which writes an executable R script that
   estimates the average treatment effect of an exposure on an outcome by
   G-computation, adjusting for a minimal adjustment set from the DAG,
@@ -81,6 +81,9 @@ sim_code <- dag_to_sim_script(
 
 # Print the generated R script text to console
 cat(sim_code)
+
+# Set path coefficients with a named list (unlisted paths stay at 1)
+cat(dag_to_sim_script(dag_example, coefficients = list(b_X_Y = 0.5, "U -> Y" = 2)))
 ```
 
 ## G-Computation Example

@@ -254,6 +254,66 @@ plot_dag_custom <- function(dag,
 }
 
 
+# Match user-supplied path coefficients to the DAG's directed edges. Returns a
+# named list with one value per edge, keyed by `b_<parent>_<child>`; edges not
+# given in `coefficients` default to 1.
+resolve_path_coefficients <- function(dag, coefficients) {
+  all_edges <- dagitty::edges(dag)
+  directed  <- all_edges[all_edges$e == "->", , drop = FALSE]
+  from <- as.character(directed$v)
+  to   <- as.character(directed$w)
+  b_names <- paste0("b_", from, "_", to)
+  values  <- stats::setNames(as.list(rep(1, length(b_names))), b_names)
+
+  if (is.null(coefficients) || length(coefficients) == 0) return(values)
+
+  if (!(is.list(coefficients) || is.numeric(coefficients))) {
+    stop("`coefficients` must be a named list or named numeric vector.",
+         call. = FALSE)
+  }
+  given <- names(coefficients)
+  if (is.null(given) || anyNA(given) || any(!nzchar(given))) {
+    stop("Every element of `coefficients` must be named, e.g. ",
+         "`list(b_X_Y = 0.5)` or `list(\"X -> Y\" = 0.5)`.", call. = FALSE)
+  }
+
+  # Accept "b_<parent>_<child>" or "<parent> -> <child>" (spaces optional)
+  path_keys <- paste0(from, "->", to)
+  key <- gsub("[[:space:]]", "", given)
+  idx <- match(key, b_names)
+  by_path <- is.na(idx)
+  idx[by_path] <- match(key[by_path], path_keys)
+
+  unknown <- given[is.na(idx)]
+  if (length(unknown) > 0) {
+    stop("`coefficients` names not matching a directed path in the DAG: ",
+         paste(unknown, collapse = ", "), ". Paths in the DAG: ",
+         paste(b_names, collapse = ", "), ".", call. = FALSE)
+  }
+  dup <- b_names[idx][duplicated(idx)]
+  if (length(dup) > 0) {
+    stop("`coefficients` gives more than one value for: ",
+         paste(unique(dup), collapse = ", "), ".", call. = FALSE)
+  }
+
+  for (i in seq_along(idx)) {
+    value <- coefficients[[i]]
+    if (!is.numeric(value) || length(value) != 1 || !is.finite(value)) {
+      stop("`coefficients` value for ", given[i],
+           " must be a single finite number.", call. = FALSE)
+    }
+    values[[b_names[idx[i]]]] <- as.numeric(value)
+  }
+  values
+}
+
+# Write a coefficient as R code: whole numbers keep one decimal place ("1.0"),
+# others are written in full ("0.25", "-1.5", "1e-04").
+format_coefficient <- function(x) {
+  if (x %% 1 == 0 && abs(x) < 1e15) sprintf("%.1f", x) else format(x, digits = 15)
+}
+
+
 # ------------------------------------------------------------------------------
 # Function 2: Generate an R script to simulate data from the DAG
 # ------------------------------------------------------------------------------
@@ -283,6 +343,12 @@ plot_dag_custom <- function(dag,
 #'   how designated outcomes are simulated. With `"both"`, each outcome `Y` is
 #'   written twice: as `Y_cont` (continuous) and `Y_bin` (binary); if `Y` has
 #'   descendants in the DAG, they are simulated from `Y_cont`.
+#' @param coefficients Optional named list (or named numeric vector) of path
+#'   coefficients. Each name is either the coefficient's name in the script,
+#'   `b_<parent>_<child>` (e.g. `b_X_Y`), or the path itself,
+#'   `"<parent> -> <child>"` (e.g. `"X -> Y"`); each value is a single finite
+#'   number. Paths not listed keep the default coefficient of 1. A name that
+#'   does not match a directed path in the DAG is an error.
 #'
 #' @references
 #' Bendixen T, Purzycki BG (2026). *The Data Analyst's Guide to Cause and
@@ -351,15 +417,23 @@ plot_dag_custom <- function(dag,
 #' # M-bias: the unobserved U1 and U2 are simulated too, then M from both
 #' cat(dag_to_sim_script(m_bias_dag, n = 1000, outcome_type = "continuous"))
 #'
+#' # Set path coefficients with a named list; unlisted paths stay at 1.
+#' # Names can be coefficient names (b_X_M) or paths ("M -> Y").
+#' cat(dag_to_sim_script(mediator_dag, n = 1000,
+#'                       coefficients = list(b_X_M = 0.5, "M -> Y" = 2,
+#'                                           b_X_Y = -0.25)))
+#'
 #' @export
 dag_to_sim_script <- function(dag,
                               n = 10000,
                               seed = 1747,
                               binary_nodes = character(0),
-                              outcome_type = c("both", "continuous", "binary")) {
+                              outcome_type = c("both", "continuous", "binary"),
+                              coefficients = NULL) {
 
   dag <- as_dagitty(dag)
   outcome_type <- match.arg(outcome_type)
+  coef_values <- resolve_path_coefficients(dag, coefficients)
 
   if (!is.numeric(n) || length(n) != 1 || is.na(n) || n < 1 || n %% 1 != 0) {
     stop("`n` must be a single positive whole number.", call. = FALSE)
@@ -414,7 +488,8 @@ dag_to_sim_script <- function(dag,
     if (length(parents_v) > 0) {
       has_edges <- TRUE
       for (p in parents_v) {
-        lines <- c(lines, sprintf("b_%s_%s <- 1.0", p, v))
+        lines <- c(lines, sprintf("b_%s_%s <- %s", p, v,
+                                  format_coefficient(coef_values[[paste0("b_", p, "_", v)]])))
       }
     }
   }

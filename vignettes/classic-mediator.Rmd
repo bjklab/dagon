@@ -78,7 +78,25 @@ dag_paths_table(mediator_dag, adjustment_set = "M")
 # 4. Simulate data
 
 `dag_to_sim_script()` writes an R script that simulates data in topological
-order. Every path coefficient is 1, so the true total effect of `X` on `Y` is
+order. Each causal path gets a named coefficient, `b_<parent>_<child>`, and
+there are two ways to set them:
+
+- **Default coefficients.** Leave out `coefficients`, and every path
+  coefficient is 1. The true effect is then easy to work out by hand: the
+  total effect of `X` on `Y` is the number of directed paths from `X` to `Y`.
+  This is the quickest way to see how the DAG's structure, not the size of
+  its effects, drives bias.
+- **User-supplied coefficients.** Pass a named list to `coefficients`, e.g.
+  `coefficients = list(b_X_Y = 0.5, "X -> M" = 2)`. Each name is either a coefficient
+  name from the script (`b_X_Y`) or the path itself (`"X -> Y"`). Paths you
+  leave out keep the default of 1, and a name that is not a path in the DAG
+  is an error. Use this to match the effect sizes of a real study, to make
+  a bias larger or smaller, or to check that a method recovers effects other
+  than 1.
+
+## Default coefficients
+
+Every path coefficient is 1, so the true total effect of `X` on `Y` is
 2 (1 directly plus 1 × 1 through `M`), and the true direct effect is 1.
 
 ```{r sim}
@@ -87,6 +105,41 @@ sim_code <- dag_to_sim_script(mediator_dag, n = 2000, seed = 1747,
 cat(sim_code)
 eval(parse(text = sim_code))
 ```
+
+## User-supplied coefficients
+
+Here the path from `X` to `M` is weaker (0.5), the path from `M` to `Y` is
+stronger (2), and the direct effect is 0.5. The true total effect is
+0.5 + 0.5 × 2 = 1.5, and the true direct effect is 0.5.
+
+```{r sim-custom}
+my_coefficients <- list(b_X_M = 0.5, b_M_Y = 2, b_X_Y = 0.5)
+custom_code <- dag_to_sim_script(mediator_dag, n = 10000, seed = 1747,
+                                 binary_nodes = "X", outcome_type = "continuous",
+                                 coefficients = my_coefficients)
+cat(custom_code)
+```
+
+The script is run in its own environment, so its data frame does not replace
+`d` from the default simulation. It uses a larger sample (`n = 10000`) so the
+estimates sit close to the true values. G-computation recovers the new true
+effect.
+
+```{r sim-custom-check}
+# True total effect: direct path plus the path through M
+with(my_coefficients, b_X_Y + b_X_M * b_M_Y)
+
+custom_env <- new.env()
+eval(parse(text = custom_code), envir = custom_env)
+eval(parse(text = emit_gcomputation_script(mediator_dag, include_bootstrap = FALSE)),
+     envir = custom_env)
+
+# Adjusting for M gives the direct effect (true value: 0.5)
+coef(lm(Y ~ X + M, data = custom_env$d))[["X"]]
+```
+
+The rest of this vignette uses `d`, the data simulated with the default
+coefficients.
 
 # 5. Frequentist estimation
 

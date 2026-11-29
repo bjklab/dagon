@@ -9,7 +9,8 @@ dag_to_sim_script(
   n = 10000,
   seed = 1747,
   binary_nodes = character(0),
-  outcome_type = c("both", "continuous", "binary")
+  outcome_type = c("both", "continuous", "binary"),
+  coefficients = NULL
 )
 }
 \arguments{
@@ -26,6 +27,13 @@ dagitty syntax.}
 how designated outcomes are simulated. With \code{"both"}, each outcome \code{Y} is
 written twice: as \code{Y_cont} (continuous) and \code{Y_bin} (binary); if \code{Y} has
 descendants in the DAG, they are simulated from \code{Y_cont}.}
+
+\item{coefficients}{Optional named list (or named numeric vector) of path
+coefficients. Each name is either the coefficient's name in the script,
+\verb{b_<parent>_<child>} (e.g. \code{b_X_Y}), or the path itself,
+\code{"<parent> -> <child>"} (e.g. \code{"X -> Y"}); each value is a single finite
+number. Paths not listed keep the default coefficient of 1. A name that
+does not match a directed path in the DAG is an error.}
 }
 \value{
 A single character string containing the executable R simulation
@@ -101,6 +109,12 @@ cat(dag_to_sim_script(collider_dag, n = 1000))
 
 # M-bias: the unobserved U1 and U2 are simulated too, then M from both
 cat(dag_to_sim_script(m_bias_dag, n = 1000, outcome_type = "continuous"))
+
+# Set path coefficients with a named list; unlisted paths stay at 1.
+# Names can be coefficient names (b_X_M) or paths ("M -> Y").
+cat(dag_to_sim_script(mediator_dag, n = 1000,
+                      coefficients = list(b_X_M = 0.5, "M -> Y" = 2,
+                                          b_X_Y = -0.25)))
 
 }
 \references{
