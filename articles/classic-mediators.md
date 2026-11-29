@@ -129,7 +129,7 @@ All path coefficients are 1, so the true total effect of `X` on `Y` is
 
 ``` r
 
-sim_code <- dag_to_sim_script(mediators_dag, n = 2000, seed = 1747,
+sim_code <- dag_to_sim_script(mediators_dag, n = 2000, seed = 16,
                               binary_nodes = "X", outcome_type = "continuous")
 cat(sim_code)
 #> # ==========================================================================
@@ -137,7 +137,7 @@ cat(sim_code)
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 2000
 #> 
 #> # --- 1. Path Coefficients ---
@@ -171,13 +171,13 @@ cat(sim_code)
 #> # Preview simulated data
 #> head(d)
 eval(parse(text = sim_code))
-#>   X         M2          M1          Y
-#> 1 1  1.6913617  1.74170846  4.6318066
-#> 2 1  1.9117336  0.10382769  2.5753277
-#> 3 1  0.7711789  0.99796688  2.5122378
-#> 4 0 -1.0073113  0.07787879 -1.2510987
-#> 5 0 -1.6291289 -0.66452457 -4.1958513
-#> 6 0  0.6286274 -0.71028349  0.1876848
+#>   X         M2         M1          Y
+#> 1 1  0.3278837 -0.5295553  0.4030815
+#> 2 0 -0.5313327  1.2657245  0.3778073
+#> 3 0 -1.7151018  0.5785943 -2.4719038
+#> 4 0 -1.2463961 -0.8699688 -2.3925334
+#> 5 1  1.4838121  1.4767960  3.1093236
+#> 6 0  0.4485247 -2.0555806 -1.5555717
 ```
 
 ### User-supplied coefficients
@@ -189,7 +189,7 @@ total effect is just the direct effect, 0.25.
 ``` r
 
 my_coefficients <- list(b_X_M1 = 2, b_M1_Y = 0.5, b_X_M2 = -1, b_M2_Y = 1, b_X_Y = 0.25)
-custom_code <- dag_to_sim_script(mediators_dag, n = 10000, seed = 1747,
+custom_code <- dag_to_sim_script(mediators_dag, n = 10000, seed = 16,
                                  binary_nodes = "X", outcome_type = "continuous",
                                  coefficients = my_coefficients)
 cat(custom_code)
@@ -198,7 +198,7 @@ cat(custom_code)
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 1e+04
 #> 
 #> # --- 1. Path Coefficients ---
@@ -246,25 +246,28 @@ with(my_coefficients, b_X_Y + b_X_M1 * b_M1_Y + b_X_M2 * b_M2_Y)
 
 custom_env <- new.env()
 eval(parse(text = custom_code), envir = custom_env)
-#>   X         M2          M1          Y
-#> 1 1 -0.8012636  4.14483956  0.3460899
-#> 2 1 -1.4402336  2.95393387  1.4429646
-#> 3 1 -1.2569080  0.89235226 -0.4460236
-#> 4 0 -0.3216663 -0.40489861 -0.7635586
-#> 5 0 -1.9021979  0.08559362 -2.2439743
-#> 6 0  0.2693409 -1.49475791 -1.4446985
+#>   X          M2          M1          Y
+#> 1 1 -1.39524688  2.47079115 -0.4801754
+#> 2 0 -0.35658453  1.38455328  1.2048530
+#> 3 0 -1.33539626  0.93705299 -1.3952949
+#> 4 0 -0.27616848  0.09988285  0.2503508
+#> 5 1 -1.85128444  2.51245334 -0.1160756
+#> 6 0  0.05148415 -1.34301202 -1.0949127
 eval(parse(text = emit_gcomputation_script(mediators_dag, include_bootstrap = FALSE)),
      envir = custom_env)
-#> Estimated Marginal ATE (G-computation): 0.2838222
+#> Estimated Marginal ATE (G-computation): 0.2360208
 
 # Adjusting for M1 alone removes only the positive indirect path
 coef(lm(Y ~ X + M1, data = custom_env$d))[["X"]]
-#> [1] -0.7411688
+#> [1] -0.6678554
 ```
 
-Adjusting for `M1` alone gives about 0.25 − 1 = −0.75: dropping one
-indirect path can even flip the sign of the estimate. The rest of this
-vignette uses `d`, the data simulated with the default coefficients.
+Adjusting for `M1` alone removes only the positive indirect path, so the
+estimate targets 0.25 − 1 = −0.75: dropping one indirect path can even
+flip the sign of the estimate.
+
+The rest of this vignette uses `d`, the data simulated with the default
+coefficients.
 
 ## 5. Frequentist estimation
 
@@ -310,7 +313,7 @@ cat(gcomp_code)
 #> boot_ci_res <- boot.ci(boot_res, type = 'norm')
 #> print(boot_ci_res)
 eval(parse(text = gcomp_code))
-#> Estimated Marginal ATE (G-computation): 3.059531 
+#> Estimated Marginal ATE (G-computation): 3.096227 
 #> BOOTSTRAP CONFIDENCE INTERVAL CALCULATIONS
 #> Based on 200 bootstrap replicates
 #> 
@@ -319,7 +322,7 @@ eval(parse(text = gcomp_code))
 #> 
 #> Intervals : 
 #> Level      Normal        
-#> 95%   ( 2.906,  3.212 )  
+#> 95%   ( 2.948,  3.256 )  
 #> Calculations and Intervals on Original Scale
 ```
 
@@ -333,7 +336,7 @@ all 1 and the estimate is the difference in means.
 ``` r
 
 eval(parse(text = emit_ipw_script(mediators_dag, n_bootstrap = 200)))
-#> Estimated average treatment effect (IPW): 3.059531 
+#> Estimated average treatment effect (IPW): 3.096227 
 #> BOOTSTRAP CONFIDENCE INTERVAL CALCULATIONS
 #> Based on 200 bootstrap replicates
 #> 
@@ -342,7 +345,7 @@ eval(parse(text = emit_ipw_script(mediators_dag, n_bootstrap = 200)))
 #> 
 #> Intervals : 
 #> Level      Normal        
-#> 95%   ( 2.896,  3.215 )  
+#> 95%   ( 2.951,  3.249 )  
 #> Calculations and Intervals on Original Scale
 ```
 
@@ -360,9 +363,9 @@ fits <- list(
 )
 t(sapply(fits, function(f) c(estimate = coef(f)[["X"]], confint(f)["X", ])))
 #>                  estimate     2.5 %   97.5 %
-#> Y ~ X           3.0595314 2.9045895 3.214473
-#> Y ~ X + M1      1.8698068 1.7284729 2.011141
-#> Y ~ X + M1 + M2 0.8920395 0.7834467 1.000632
+#> Y ~ X           3.0962274 2.9427408 3.249714
+#> Y ~ X + M1      2.0489615 1.9084421 2.189481
+#> Y ~ X + M1 + M2 0.9909049 0.8843726 1.097437
 ```
 
 ## 6. Bayesian estimation with brms
@@ -378,7 +381,7 @@ fit_brm <- function(formula, data, name) {
   dir.create("brms-fits", showWarnings = FALSE)
   brms::brm(formula, data = data,
             prior = brms::prior(normal(0, 2), class = "b"),
-            chains = 2, cores = 2, iter = 2000, seed = 1747,
+            chains = 2, cores = 2, iter = 2000, seed = 16,
             refresh = 0, silent = 2,
             # Save the fit to brms-fits/<name>.rds and reload it on later
             # builds; refit only if the data, formula, prior or Stan code change
@@ -393,14 +396,14 @@ bfit_m1    <- fit_brm(Y ~ X + M1, d, "mediators-m1")
 bfit_both  <- fit_brm(Y ~ X + M1 + M2, d, "mediators-both")
 brms::fixef(bfit_total)
 #>              Estimate  Est.Error       Q2.5      Q97.5
-#> Intercept -0.03804454 0.05678962 -0.1489545 0.07375315
-#> X          3.05274767 0.07884035  2.9016160 3.20564276
+#> Intercept -0.09051582 0.05572133 -0.2021309 0.01792127
+#> X          3.09088326 0.07932968  2.9272331 3.24651879
 brms::fixef(bfit_both)
-#>             Estimate  Est.Error        Q2.5      Q97.5
-#> Intercept 0.01918996 0.03178440 -0.04359989 0.08352582
-#> X         0.89012934 0.05558679  0.77608863 0.99308241
-#> M1        1.03150323 0.02218842  0.98816518 1.07275220
-#> M2        1.01685860 0.02280100  0.97323926 1.06052303
+#>              Estimate  Est.Error        Q2.5      Q97.5
+#> Intercept -0.02628917 0.03038317 -0.08709825 0.03463774
+#> X          0.98885042 0.05318488  0.88554806 1.09347358
+#> M1         1.01840132 0.02187071  0.97554485 1.06133497
+#> M2         1.01530585 0.02164709  0.97315467 1.05691344
 ```
 
 Bayesian G-computation does the same steps as the frequentist version,
@@ -424,9 +427,9 @@ ate_draws <- rbind(
 aggregate(ate ~ model, data = ate_draws,
           FUN = function(x) round(quantile(x, c(0.025, 0.5, 0.975)), 2))
 #>             model ate.2.5% ate.50% ate.97.5%
-#> 1           Y ~ X     2.90    3.05      3.21
-#> 2      Y ~ X + M1     1.72    1.86      2.01
-#> 3 Y ~ X + M1 + M2     0.78    0.89      0.99
+#> 1           Y ~ X     2.93    3.09      3.25
+#> 2      Y ~ X + M1     1.91    2.05      2.19
+#> 3 Y ~ X + M1 + M2     0.89    0.99      1.09
 ```
 
 ``` r

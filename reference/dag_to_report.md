@@ -28,7 +28,7 @@ dag_to_report(
   exposure = NULL,
   outcome = NULL,
   n = 2000,
-  seed = 1747,
+  seed = 16,
   include_brms = TRUE,
   overwrite = FALSE
 )
@@ -78,7 +78,7 @@ dag_to_report(
 
 - seed:
 
-  Random seed for the simulated data (default: 1747).
+  Random seed for the simulated data (default: 16).
 
 - include_brms:
 
@@ -131,11 +131,11 @@ dag <- dagitty::dagitty('dag {
 path <- dag_to_report(dag,
                       coefficients = list(b_X_Y = 0.5, "Z -> X" = 2),
                       report_filename = file.path(tempdir(), "confounder.Rmd"))
-#> Report written to /tmp/RtmpU9cGGB/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmpU9cGGB/confounder.Rmd").
+#> Report written to /tmp/RtmpkCFV9l/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmpkCFV9l/confounder.Rmd").
 cat(readLines(path, n = 20), sep = "\n")
 #> ---
 #> title: "DAG report: effect of X on Y"
-#> date: "2026-11-29 21:58"
+#> date: "2026-11-29 22:13"
 #> output:
 #>   html_document:
 #>     toc: true

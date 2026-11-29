@@ -223,16 +223,16 @@ sim_code <- dag_to_sim_script(dag, n = 1000, binary_nodes = "X",
                               outcome_type = "continuous")
 eval(parse(text = sim_code), envir = env)
 #>            Z X          Y
-#> 1  1.1822688 1  3.8402674
-#> 2  0.1548002 0  0.6496601
-#> 3 -0.2868550 0  0.5129025
-#> 4  1.3387479 1  1.5101979
-#> 5 -1.0995845 0 -0.3912959
-#> 6  0.9202157 1  1.4218740
+#> 1  0.4764134 1  1.5653862
+#> 2 -0.1253800 1 -0.4070983
+#> 3  1.0962162 1  2.8484306
+#> 4 -1.4442290 0 -1.6149293
+#> 5  1.1478293 1  3.5909669
+#> 6 -0.4684120 1  1.0787151
 eval(parse(text = ipw_code), envir = env)
-#> Estimated average treatment effect (IPW): 0.9906483 
+#> Estimated average treatment effect (IPW): 1.02527 
 env$ipw_estimate
-#> [1] 0.9906483
+#> [1] 1.02527
 
 # Unstabilized weights, binary outcome, bootstrapped confidence interval
 cat(emit_ipw_script(dag, stabilized = FALSE, is_binary_outcome = TRUE))
@@ -318,22 +318,22 @@ cat(emit_ipw_script(mediator_dag, include_bootstrap = FALSE))
 #> ipw_estimate <- coef(msm_fit)[['X']]
 #> cat('Estimated average treatment effect (IPW):', ipw_estimate, '\n')
 estimate_ipw(mediator_dag)
-#> Estimated average treatment effect (IPW): 2.117557 
-#> [1] 2.117557
+#> Estimated average treatment effect (IPW): 2.0708 
+#> [1] 2.0708
 
 # Multiple mediators: mediators are not weighted on (true: 3)
 estimate_ipw(mediators_dag)
-#> Estimated average treatment effect (IPW): 3.059531 
-#> [1] 3.059531
+#> Estimated average treatment effect (IPW): 3.096227 
+#> [1] 3.096227
 
 # Collider: C is not weighted on (true: 1)
 estimate_ipw(collider_dag)
-#> Estimated average treatment effect (IPW): 0.9958055 
-#> [1] 0.9958055
+#> Estimated average treatment effect (IPW): 1.026487 
+#> [1] 1.026487
 
 # M-bias: M is not weighted on, because that would open the path
 # X <- U1 -> M <- U2 -> Y (true: 1)
 estimate_ipw(m_bias_dag)
-#> Estimated average treatment effect (IPW): 1.008472 
-#> [1] 1.008472
+#> Estimated average treatment effect (IPW): 1.092616 
+#> [1] 1.092616
 ```

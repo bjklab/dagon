@@ -19,7 +19,7 @@ inverse link.
 dag_to_sim_script(
   dag,
   n = 10000,
-  seed = 1747,
+  seed = 16,
   binary_nodes = character(0),
   outcome_type = c("both", "continuous", "binary"),
   coefficients = NULL
@@ -39,7 +39,7 @@ dag_to_sim_script(
 
 - seed:
 
-  Random seed to set in the generated script (default: 1747).
+  Random seed to set in the generated script (default: 16).
 
 - binary_nodes:
 
@@ -105,7 +105,7 @@ dag_example <- dagitty::dagitty("dag {
 sim_code <- dag_to_sim_script(
   dag = dag_example,
   n = 10000,
-  seed = 1747,
+  seed = 16,
   outcome_type = "both"
 )
 
@@ -116,7 +116,7 @@ cat(sim_code)
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 1e+04
 #> 
 #> # --- 1. Path Coefficients ---
@@ -156,7 +156,7 @@ cat(script)
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 500
 #> 
 #> # --- 1. Path Coefficients ---
@@ -190,21 +190,21 @@ cat(script)
 # Run the generated script in a fresh environment
 env <- new.env()
 eval(parse(text = script), envir = env)
-#>   Z           X     Y_cont Y_bin
-#> 1 1  1.37619673  2.5859783     1
-#> 2 1  0.38849220  0.6104520     1
-#> 3 1  0.79796741  0.8056506     1
-#> 4 0 -0.06255911  0.6156824     1
-#> 5 0  0.61633210  1.1442102     0
-#> 6 0 -1.48295763 -2.8106612     0
+#>   Z          X     Y_cont Y_bin
+#> 1 1  0.6247171  1.9949577     1
+#> 2 0 -0.1482541 -0.3646003     1
+#> 3 0 -0.2238471  0.6814704     0
+#> 4 0 -0.5073297 -0.9550846     1
+#> 5 1  2.0103228  2.3145741     1
+#> 6 0  1.6045192  2.3482931     1
 head(env$d)
-#>   Z           X     Y_cont Y_bin
-#> 1 1  1.37619673  2.5859783     1
-#> 2 1  0.38849220  0.6104520     1
-#> 3 1  0.79796741  0.8056506     1
-#> 4 0 -0.06255911  0.6156824     1
-#> 5 0  0.61633210  1.1442102     0
-#> 6 0 -1.48295763 -2.8106612     0
+#>   Z          X     Y_cont Y_bin
+#> 1 1  0.6247171  1.9949577     1
+#> 2 0 -0.1482541 -0.3646003     1
+#> 3 0 -0.2238471  0.6814704     0
+#> 4 0 -0.5073297 -0.9550846     1
+#> 5 1  2.0103228  2.3145741     1
+#> 6 0  1.6045192  2.3482931     1
 
 # --- More example DAGs ---
 mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"
@@ -220,7 +220,7 @@ cat(dag_to_sim_script(mediator_dag, n = 1000, binary_nodes = "X"))
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 1000
 #> 
 #> # --- 1. Path Coefficients ---
@@ -258,7 +258,7 @@ cat(dag_to_sim_script(mediators_dag, n = 1000))
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 1000
 #> 
 #> # --- 1. Path Coefficients ---
@@ -303,7 +303,7 @@ cat(dag_to_sim_script(collider_dag, n = 1000))
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 1000
 #> 
 #> # --- 1. Path Coefficients ---
@@ -343,7 +343,7 @@ cat(dag_to_sim_script(m_bias_dag, n = 1000, outcome_type = "continuous"))
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 1000
 #> 
 #> # --- 1. Path Coefficients ---
@@ -391,7 +391,7 @@ cat(dag_to_sim_script(mediator_dag, n = 1000,
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 1000
 #> 
 #> # --- 1. Path Coefficients ---

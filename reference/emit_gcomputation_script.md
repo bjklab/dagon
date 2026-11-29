@@ -211,14 +211,14 @@ sim_code <- dag_to_sim_script(dag, n = 1000, binary_nodes = "X",
                               outcome_type = "continuous")
 eval(parse(text = sim_code), envir = env)
 #>            Z X          Y
-#> 1  1.1822688 1  3.8402674
-#> 2  0.1548002 0  0.6496601
-#> 3 -0.2868550 0  0.5129025
-#> 4  1.3387479 1  1.5101979
-#> 5 -1.0995845 0 -0.3912959
-#> 6  0.9202157 1  1.4218740
+#> 1  0.4764134 1  1.5653862
+#> 2 -0.1253800 1 -0.4070983
+#> 3  1.0962162 1  2.8484306
+#> 4 -1.4442290 0 -1.6149293
+#> 5  1.1478293 1  3.5909669
+#> 6 -0.4684120 1  1.0787151
 eval(parse(text = gcomp_code), envir = env)
-#> Estimated Marginal ATE (G-computation): 0.9846133 
+#> Estimated Marginal ATE (G-computation): 0.9684254 
 
 # Binary outcome with a bootstrapped confidence interval
 cat(emit_gcomputation_script(dag, is_binary_outcome = TRUE))
@@ -289,22 +289,22 @@ cat(emit_gcomputation_script(mediator_dag, include_bootstrap = FALSE))
 #> ate_point_estimate <- with(d, mean(EX1) - mean(EX0))
 #> cat('Estimated Marginal ATE (G-computation):', ate_point_estimate, '\n')
 estimate_gcomp(mediator_dag)
-#> Estimated Marginal ATE (G-computation): 2.117557 
-#> [1] 2.117557
+#> Estimated Marginal ATE (G-computation): 2.0708 
+#> [1] 2.0708
 
 # Multiple mediators: total effect through M1, M2, and directly (true: 3)
 estimate_gcomp(mediators_dag)
-#> Estimated Marginal ATE (G-computation): 3.059531 
-#> [1] 3.059531
+#> Estimated Marginal ATE (G-computation): 3.096227 
+#> [1] 3.096227
 
 # Collider: C is not adjusted for (true: 1)
 estimate_gcomp(collider_dag)
-#> Estimated Marginal ATE (G-computation): 0.9958055 
-#> [1] 0.9958055
+#> Estimated Marginal ATE (G-computation): 1.026487 
+#> [1] 1.026487
 
 # M-bias: M is not in the adjustment set, because adjusting for it would open
 # the path X <- U1 -> M <- U2 -> Y (true: 1)
 estimate_gcomp(m_bias_dag)
-#> Estimated Marginal ATE (G-computation): 1.008472 
-#> [1] 1.008472
+#> Estimated Marginal ATE (G-computation): 1.092616 
+#> [1] 1.092616
 ```

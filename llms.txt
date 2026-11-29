@@ -85,7 +85,7 @@ print(p)
 sim_code <- dag_to_sim_script(
   dag = dag_example,
   n = 10000,
-  seed = 1747,
+  seed = 16,
   outcome_type = "both"
 )
 
@@ -114,7 +114,7 @@ dag_gcomp <- dagitty("dag {
 }")
 
 # Simulate data `d` from the DAG (binary exposure, both outcome formulations)
-sim_code <- dag_to_sim_script(dag_gcomp, n = 10000, seed = 1747, binary_nodes = "X")
+sim_code <- dag_to_sim_script(dag_gcomp, n = 10000, seed = 16, binary_nodes = "X")
 eval(parse(text = sim_code))
 
 # Estimate the effect of X on the continuous outcome (true effect: b_X_Y = 1)
@@ -326,7 +326,7 @@ simulates independent rows, so the grouped data are simulated by hand.
 
 ``` r
 
-set.seed(1747)
+set.seed(16)
 n_groups <- 30
 n        <- 1500
 G <- sample(seq_len(n_groups), n, replace = TRUE)  # group membership
@@ -337,7 +337,7 @@ d$X    <- rnorm(n, U[G])                           # b_U_X = 1
 d$Y    <- rnorm(n, d$X + U[G] + d$Z)               # b_X_Y = b_U_Y = b_Z_Y = 1
 d$Xbar <- ave(d$X, d$G)                            # group mean of X
 
-coef(lm(Y ~ X + Z, data = d))[["X"]]               # naive: biased upward (~1.6)
+coef(lm(Y ~ X + Z, data = d))[["X"]]               # naive: biased upward (~1.4)
 coef(lm(Y ~ X + factor(G), data = d))[["X"]]       # fixed effects: ~1, but no Z
 coef(lm(Y ~ X + Xbar + Z, data = d))[["X"]]        # Mundlak: ~1, with Z
 # A multilevel Mundlak model adds a group random intercept, e.g.
@@ -367,7 +367,7 @@ dag <- dagitty("dag {
 plot_dag_custom(dag)
 
 #' generate a simulation script, treating Z as binary
-sim <- dag_to_sim_script(dag, n = 1e4, seed = 1747, binary_nodes = "Z")
+sim <- dag_to_sim_script(dag, n = 1e4, seed = 16, binary_nodes = "Z")
 cat(sim)
 
 #' save the script, or run it to create the data frame `d`

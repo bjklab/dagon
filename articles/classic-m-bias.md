@@ -124,7 +124,7 @@ coefficients are 1, so the true effect of `X` on `Y` is 1.
 
 ``` r
 
-sim_code <- dag_to_sim_script(m_bias_dag, n = 2000, seed = 1747,
+sim_code <- dag_to_sim_script(m_bias_dag, n = 2000, seed = 16,
                               binary_nodes = "X", outcome_type = "continuous")
 cat(sim_code)
 #> # ==========================================================================
@@ -132,7 +132,7 @@ cat(sim_code)
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 2000
 #> 
 #> # --- 1. Path Coefficients ---
@@ -170,13 +170,13 @@ cat(sim_code)
 #> # Preview simulated data
 #> head(d)
 eval(parse(text = sim_code))
-#>           U2         U1 X          Y          M
-#> 1  1.1822688  0.3619147 1  2.3810052  3.1873087
-#> 2  0.1548002  0.7296019 1  0.7145666  2.4963036
-#> 3 -0.2868550 -0.8932204 1  0.4562370 -1.9176968
-#> 4  1.3387479 -0.4663158 1  2.0170816  2.2987935
-#> 5 -1.0995845 -0.5332239 0 -3.0017824 -1.7689920
-#> 6  0.9202157 -0.6217943 0  1.1895566  0.7329242
+#>           U2          U1 X          Y          M
+#> 1  0.4764134 -0.67810704 1  1.0811665 -0.7878036
+#> 2 -0.1253800  0.32437415 0 -0.4819645 -1.9247335
+#> 3  1.0962162 -0.78494195 0 -0.2391801 -0.1174340
+#> 4 -1.4442290 -0.82232630 1 -0.7203975 -1.5291992
+#> 5  1.1478293 -0.09171464 1  1.2965449  0.1708869
+#> 6 -0.4684120  0.70281086 1  0.5830721  0.3006271
 ```
 
 ### User-supplied coefficients
@@ -188,7 +188,7 @@ the latent variables are stronger (2). Stronger paths into and out of
 ``` r
 
 my_coefficients <- list(b_X_Y = 0.5, "U1 -> X" = 2, "U1 -> M" = 2, "U2 -> M" = 2, "U2 -> Y" = 2)
-custom_code <- dag_to_sim_script(m_bias_dag, n = 10000, seed = 1747,
+custom_code <- dag_to_sim_script(m_bias_dag, n = 10000, seed = 16,
                                  binary_nodes = "X", outcome_type = "continuous",
                                  coefficients = my_coefficients)
 cat(custom_code)
@@ -197,7 +197,7 @@ cat(custom_code)
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 1e+04
 #> 
 #> # --- 1. Path Coefficients ---
@@ -249,20 +249,20 @@ my_coefficients$b_X_Y
 
 custom_env <- new.env()
 eval(parse(text = custom_code), envir = custom_env)
-#>           U2         U1 X           Y          M
-#> 1  1.1822688 -0.6009162 1  1.68947131 -0.2487934
-#> 2  0.1548002 -0.1672256 1  1.96583160 -0.2452445
-#> 3 -0.2868550  0.8233741 1  0.04099814  1.0968577
-#> 4  1.3387479  0.1867521 1  2.93805264  3.3355707
-#> 5 -1.0995845 -0.1001499 1 -2.08374222 -1.8413688
-#> 6  0.9202157 -0.7875182 0  0.87377105 -0.2217846
+#>           U2         U1 X          Y          M
+#> 1  0.4764134  0.7462065 1  0.8825027  2.3264588
+#> 2 -0.1253800  0.6274939 1  1.1184009  0.9239084
+#> 3  1.0962162 -0.1502463 1  2.1640073  0.9998732
+#> 4 -1.4442290  0.4998094 1 -1.9118802 -1.1495825
+#> 5  1.1478293  0.7231775 0  2.5246407  3.5456592
+#> 6 -0.4684120 -1.3984945 0 -1.4117149 -3.9952357
 eval(parse(text = emit_gcomputation_script(m_bias_dag, include_bootstrap = FALSE)),
      envir = custom_env)
-#> Estimated Marginal ATE (G-computation): 0.4577495
+#> Estimated Marginal ATE (G-computation): 0.4819178
 
 # Adjusting for M is biased (true value: 0.5)
 coef(lm(Y ~ X + M, data = custom_env$d))[["X"]]
-#> [1] -0.8075077
+#> [1] -0.803937
 ```
 
 The rest of this vignette uses `d`, the data simulated with the default
@@ -312,7 +312,7 @@ cat(gcomp_code)
 #> boot_ci_res <- boot.ci(boot_res, type = 'norm')
 #> print(boot_ci_res)
 eval(parse(text = gcomp_code))
-#> Estimated Marginal ATE (G-computation): 1.008472 
+#> Estimated Marginal ATE (G-computation): 1.092616 
 #> BOOTSTRAP CONFIDENCE INTERVAL CALCULATIONS
 #> Based on 200 bootstrap replicates
 #> 
@@ -321,7 +321,7 @@ eval(parse(text = gcomp_code))
 #> 
 #> Intervals : 
 #> Level      Normal        
-#> 95%   ( 0.876,  1.132 )  
+#> 95%   ( 0.952,  1.238 )  
 #> Calculations and Intervals on Original Scale
 ```
 
@@ -335,7 +335,7 @@ all 1 and the estimate is the difference in means.
 ``` r
 
 eval(parse(text = emit_ipw_script(m_bias_dag, n_bootstrap = 200)))
-#> Estimated average treatment effect (IPW): 1.008472 
+#> Estimated average treatment effect (IPW): 1.092616 
 #> BOOTSTRAP CONFIDENCE INTERVAL CALCULATIONS
 #> Based on 200 bootstrap replicates
 #> 
@@ -344,7 +344,7 @@ eval(parse(text = emit_ipw_script(m_bias_dag, n_bootstrap = 200)))
 #> 
 #> Intervals : 
 #> Level      Normal        
-#> 95%   ( 0.861,  1.141 )  
+#> 95%   ( 0.960,  1.223 )  
 #> Calculations and Intervals on Original Scale
 ```
 
@@ -363,9 +363,9 @@ fits <- list(
 )
 t(sapply(fits, function(f) c(estimate = coef(f)[["X"]], confint(f)["X", ])))
 #>                estimate     2.5 %    97.5 %
-#> Y ~ X          1.008472 0.8818961 1.1350471
-#> Y ~ X + M      0.729552 0.6111507 0.8479534
-#> Y ~ X + M + U2 1.038302 0.9448115 1.1317919
+#> Y ~ X          1.092616 0.9676220 1.2176095
+#> Y ~ X + M      0.794421 0.6787107 0.9101314
+#> Y ~ X + M + U2 1.087031 0.9952413 1.1788210
 ```
 
 ## 6. Bayesian estimation with brms
@@ -381,7 +381,7 @@ fit_brm <- function(formula, data, name) {
   dir.create("brms-fits", showWarnings = FALSE)
   brms::brm(formula, data = data,
             prior = brms::prior(normal(0, 2), class = "b"),
-            chains = 2, cores = 2, iter = 2000, seed = 1747,
+            chains = 2, cores = 2, iter = 2000, seed = 16,
             refresh = 0, silent = 2,
             # Save the fit to brms-fits/<name>.rds and reload it on later
             # builds; refit only if the data, formula, prior or Stan code change
@@ -394,14 +394,14 @@ fit_brm <- function(formula, data, name) {
 bfit_correct <- fit_brm(Y ~ X, d, "m-bias-correct")
 bfit_m       <- fit_brm(Y ~ X + M, d, "m-bias-m")
 brms::fixef(bfit_correct)
-#>             Estimate  Est.Error       Q2.5      Q97.5
-#> Intercept -0.0222873 0.04974807 -0.1190826 0.07552916
-#> X          1.0083161 0.06251852  0.8843020 1.13232093
+#>              Estimate  Est.Error       Q2.5      Q97.5
+#> Intercept -0.05699349 0.04851284 -0.1518638 0.03339255
+#> X          1.08925106 0.06348464  0.9704682 1.21731977
 brms::fixef(bfit_m)
-#>            Estimate  Est.Error       Q2.5     Q97.5
-#> Intercept 0.1370403 0.04597954 0.04364116 0.2271173
-#> X         0.7287270 0.05860693 0.61598527 0.8460371
-#> M         0.3439504 0.01702121 0.31003200 0.3759679
+#>            Estimate  Est.Error      Q2.5     Q97.5
+#> Intercept 0.1235534 0.04488403 0.0357008 0.2116942
+#> X         0.7921105 0.05955830 0.6767643 0.9076792
+#> M         0.3724300 0.01738707 0.3394115 0.4069677
 ```
 
 Bayesian G-computation does the same steps as the frequentist version,
@@ -424,8 +424,8 @@ ate_draws <- rbind(
 aggregate(ate ~ model, data = ate_draws,
           FUN = function(x) round(quantile(x, c(0.025, 0.5, 0.975)), 2))
 #>       model ate.2.5% ate.50% ate.97.5%
-#> 1     Y ~ X     0.88    1.01      1.13
-#> 2 Y ~ X + M     0.62    0.73      0.85
+#> 1     Y ~ X     0.97    1.09      1.22
+#> 2 Y ~ X + M     0.68    0.79      0.91
 ```
 
 ``` r

@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -120,7 +120,7 @@
 <span><span class="va">sim_code</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/dag_to_sim_script.html">dag_to_sim_script</a></span><span class="op">(</span></span>
 <span>  dag <span class="op">=</span> <span class="va">dag_example</span>,</span>
 <span>  n <span class="op">=</span> <span class="fl">10000</span>,</span>
-<span>  seed <span class="op">=</span> <span class="fl">1747</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">16</span>,</span>
 <span>  outcome_type <span class="op">=</span> <span class="st">"both"</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -148,7 +148,7 @@
 <span><span class="st">}"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Simulate data `d` from the DAG (binary exposure, both outcome formulations)</span></span>
-<span><span class="va">sim_code</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/dag_to_sim_script.html">dag_to_sim_script</a></span><span class="op">(</span><span class="va">dag_gcomp</span>, n <span class="op">=</span> <span class="fl">10000</span>, seed <span class="op">=</span> <span class="fl">1747</span>, binary_nodes <span class="op">=</span> <span class="st">"X"</span><span class="op">)</span></span>
+<span><span class="va">sim_code</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/dag_to_sim_script.html">dag_to_sim_script</a></span><span class="op">(</span><span class="va">dag_gcomp</span>, n <span class="op">=</span> <span class="fl">10000</span>, seed <span class="op">=</span> <span class="fl">16</span>, binary_nodes <span class="op">=</span> <span class="st">"X"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/eval.html" class="external-link">eval</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/parse.html" class="external-link">parse</a></span><span class="op">(</span>text <span class="op">=</span> <span class="va">sim_code</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Estimate the effect of X on the continuous outcome (true effect: b_X_Y = 1)</span></span>
@@ -310,7 +310,7 @@
 <span><span class="fu"><a href="reference/dag_paths_table.html">dag_paths_table</a></span><span class="op">(</span><span class="va">mundlak_dag</span>, adjusted <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>          <span class="co"># warns: no valid adjustment set</span></span></code></pre></div>
 <p><code>U</code> is constant within each group, so its effect on <code>X</code> is carried by the group mean of <code>X</code>. Adding that group mean (<code>Xbar</code>) to the model is the Mundlak device. It closes the backdoor path in the same way as group fixed effects, while still allowing group-level covariates like <code>Z</code>. <code><a href="reference/dag_to_sim_script.html">dag_to_sim_script()</a></code> simulates independent rows, so the grouped data are simulated by hand.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1747</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">16</span><span class="op">)</span></span>
 <span><span class="va">n_groups</span> <span class="op">&lt;-</span> <span class="fl">30</span></span>
 <span><span class="va">n</span>        <span class="op">&lt;-</span> <span class="fl">1500</span></span>
 <span><span class="va">G</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">n_groups</span><span class="op">)</span>, <span class="va">n</span>, replace <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>  <span class="co"># group membership</span></span>
@@ -321,7 +321,7 @@
 <span><span class="va">d</span><span class="op">$</span><span class="va">Y</span>    <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, <span class="va">d</span><span class="op">$</span><span class="va">X</span> <span class="op">+</span> <span class="va">U</span><span class="op">[</span><span class="va">G</span><span class="op">]</span> <span class="op">+</span> <span class="va">d</span><span class="op">$</span><span class="va">Z</span><span class="op">)</span>               <span class="co"># b_X_Y = b_U_Y = b_Z_Y = 1</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">Xbar</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/ave.html" class="external-link">ave</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">X</span>, <span class="va">d</span><span class="op">$</span><span class="va">G</span><span class="op">)</span>                            <span class="co"># group mean of X</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">Y</span> <span class="op">~</span> <span class="va">X</span> <span class="op">+</span> <span class="va">Z</span>, data <span class="op">=</span> <span class="va">d</span><span class="op">)</span><span class="op">)</span><span class="op">[[</span><span class="st">"X"</span><span class="op">]</span><span class="op">]</span>               <span class="co"># naive: biased upward (~1.6)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">Y</span> <span class="op">~</span> <span class="va">X</span> <span class="op">+</span> <span class="va">Z</span>, data <span class="op">=</span> <span class="va">d</span><span class="op">)</span><span class="op">)</span><span class="op">[[</span><span class="st">"X"</span><span class="op">]</span><span class="op">]</span>               <span class="co"># naive: biased upward (~1.4)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">Y</span> <span class="op">~</span> <span class="va">X</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">G</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">d</span><span class="op">)</span><span class="op">)</span><span class="op">[[</span><span class="st">"X"</span><span class="op">]</span><span class="op">]</span>       <span class="co"># fixed effects: ~1, but no Z</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">Y</span> <span class="op">~</span> <span class="va">X</span> <span class="op">+</span> <span class="va">Xbar</span> <span class="op">+</span> <span class="va">Z</span>, data <span class="op">=</span> <span class="va">d</span><span class="op">)</span><span class="op">)</span><span class="op">[[</span><span class="st">"X"</span><span class="op">]</span><span class="op">]</span>        <span class="co"># Mundlak: ~1, with Z</span></span>
 <span><span class="co"># A multilevel Mundlak model adds a group random intercept, e.g.</span></span>
@@ -351,7 +351,7 @@
 <span><span class="fu"><a href="reference/plot_dag_custom.html">plot_dag_custom</a></span><span class="op">(</span><span class="va">dag</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co">#' generate a simulation script, treating Z as binary</span></span>
-<span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/dag_to_sim_script.html">dag_to_sim_script</a></span><span class="op">(</span><span class="va">dag</span>, n <span class="op">=</span> <span class="fl">1e4</span>, seed <span class="op">=</span> <span class="fl">1747</span>, binary_nodes <span class="op">=</span> <span class="st">"Z"</span><span class="op">)</span></span>
+<span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/dag_to_sim_script.html">dag_to_sim_script</a></span><span class="op">(</span><span class="va">dag</span>, n <span class="op">=</span> <span class="fl">1e4</span>, seed <span class="op">=</span> <span class="fl">16</span>, binary_nodes <span class="op">=</span> <span class="st">"Z"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">sim</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co">#' save the script, or run it to create the data frame `d`</span></span>

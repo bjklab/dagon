@@ -111,7 +111,7 @@ All path coefficients are 1, so the true effect of `X` on `Y` is 1.
 
 ``` r
 
-sim_code <- dag_to_sim_script(collider_dag, n = 2000, seed = 1747,
+sim_code <- dag_to_sim_script(collider_dag, n = 2000, seed = 16,
                               binary_nodes = "X", outcome_type = "continuous")
 cat(sim_code)
 #> # ==========================================================================
@@ -119,7 +119,7 @@ cat(sim_code)
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 2000
 #> 
 #> # --- 1. Path Coefficients ---
@@ -148,12 +148,12 @@ cat(sim_code)
 #> head(d)
 eval(parse(text = sim_code))
 #>   X          Y          C
-#> 1 1  1.6913617  3.4330702
-#> 2 1  1.9117336  2.0155612
-#> 3 1  0.7711789  1.7691458
-#> 4 0 -1.0073113 -0.9294325
-#> 5 0 -1.6291289 -2.2936535
-#> 6 0  0.6286274 -0.0816561
+#> 1 1  0.3278837 -0.2016716
+#> 2 0 -0.5313327  0.7343918
+#> 3 0 -1.7151018 -1.1365075
+#> 4 0 -1.2463961 -2.1163649
+#> 5 1  1.4838121  2.9606081
+#> 6 0  0.4485247 -1.6070558
 ```
 
 ### User-supplied coefficients
@@ -164,7 +164,7 @@ on `C` (2). `b_X_C` is not listed, so it stays at 1.
 ``` r
 
 my_coefficients <- list(b_X_Y = 0.5, "Y -> C" = 2)
-custom_code <- dag_to_sim_script(collider_dag, n = 10000, seed = 1747,
+custom_code <- dag_to_sim_script(collider_dag, n = 10000, seed = 16,
                                  binary_nodes = "X", outcome_type = "continuous",
                                  coefficients = my_coefficients)
 cat(custom_code)
@@ -173,7 +173,7 @@ cat(custom_code)
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 1e+04
 #> 
 #> # --- 1. Path Coefficients ---
@@ -216,19 +216,19 @@ my_coefficients$b_X_Y
 custom_env <- new.env()
 eval(parse(text = custom_code), envir = custom_env)
 #>   X           Y          C
-#> 1 1  0.69873641  4.5423124
-#> 2 1  0.05976643  2.0734667
-#> 3 1  0.24309204  0.3785363
-#> 4 0 -0.32166627 -1.0482312
-#> 5 0 -1.90219789 -3.7188022
-#> 6 0  0.26934089 -0.9560761
+#> 1 1  0.10475312  1.6802974
+#> 2 0 -0.35658453  0.6713842
+#> 3 0 -1.33539626 -1.7337395
+#> 4 0 -0.27616848 -0.4524541
+#> 5 1 -0.35128444  0.8098845
+#> 6 0  0.05148415 -1.2400437
 eval(parse(text = emit_gcomputation_script(collider_dag, include_bootstrap = FALSE)),
      envir = custom_env)
-#> Estimated Marginal ATE (G-computation): 0.5240189
+#> Estimated Marginal ATE (G-computation): 0.5157507
 
 # Adjusting for the collider C is biased (true value: 0.5)
 coef(lm(Y ~ X + C, data = custom_env$d))[["X"]]
-#> [1] -0.2907554
+#> [1] -0.3063179
 ```
 
 The rest of this vignette uses `d`, the data simulated with the default
@@ -278,7 +278,7 @@ cat(gcomp_code)
 #> boot_ci_res <- boot.ci(boot_res, type = 'norm')
 #> print(boot_ci_res)
 eval(parse(text = gcomp_code))
-#> Estimated Marginal ATE (G-computation): 0.9958055 
+#> Estimated Marginal ATE (G-computation): 1.026487 
 #> BOOTSTRAP CONFIDENCE INTERVAL CALCULATIONS
 #> Based on 200 bootstrap replicates
 #> 
@@ -287,7 +287,7 @@ eval(parse(text = gcomp_code))
 #> 
 #> Intervals : 
 #> Level      Normal        
-#> 95%   ( 0.9050,  1.0776 )  
+#> 95%   ( 0.948,  1.118 )  
 #> Calculations and Intervals on Original Scale
 ```
 
@@ -301,7 +301,7 @@ all 1 and the estimate is the difference in means.
 ``` r
 
 eval(parse(text = emit_ipw_script(collider_dag, n_bootstrap = 200)))
-#> Estimated average treatment effect (IPW): 0.9958055 
+#> Estimated average treatment effect (IPW): 1.026487 
 #> BOOTSTRAP CONFIDENCE INTERVAL CALCULATIONS
 #> Based on 200 bootstrap replicates
 #> 
@@ -310,7 +310,7 @@ eval(parse(text = emit_ipw_script(collider_dag, n_bootstrap = 200)))
 #> 
 #> Intervals : 
 #> Level      Normal        
-#> 95%   ( 0.9012,  1.0855 )  
+#> 95%   ( 0.951,  1.116 )  
 #> Calculations and Intervals on Original Scale
 ```
 
@@ -324,9 +324,9 @@ adjusting for `C` moves the estimate from the true effect (1) to about
 
 fits <- list("Y ~ X" = lm(Y ~ X, data = d), "Y ~ X + C" = lm(Y ~ X + C, data = d))
 t(sapply(fits, function(f) c(estimate = coef(f)[["X"]], confint(f)["X", ])))
-#>              estimate      2.5 %     97.5 %
-#> Y ~ X      0.99580551  0.9096410 1.08197007
-#> Y ~ X + C -0.03764897 -0.1133228 0.03802484
+#>              estimate       2.5 %     97.5 %
+#> Y ~ X      1.02648703  0.93738177 1.11559230
+#> Y ~ X + C -0.01056243 -0.08900225 0.06787739
 ```
 
 ## 6. Bayesian estimation with brms
@@ -342,7 +342,7 @@ fit_brm <- function(formula, data, name) {
   dir.create("brms-fits", showWarnings = FALSE)
   brms::brm(formula, data = data,
             prior = brms::prior(normal(0, 2), class = "b"),
-            chains = 2, cores = 2, iter = 2000, seed = 1747,
+            chains = 2, cores = 2, iter = 2000, seed = 16,
             refresh = 0, silent = 2,
             # Save the fit to brms-fits/<name>.rds and reload it on later
             # builds; refit only if the data, formula, prior or Stan code change
@@ -355,14 +355,14 @@ fit_brm <- function(formula, data, name) {
 bfit_correct  <- fit_brm(Y ~ X, d, "collider-correct")
 bfit_collider <- fit_brm(Y ~ X + C, d, "collider-collider")
 brms::fixef(bfit_correct)
-#>               Estimate  Est.Error        Q2.5     Q97.5
-#> Intercept -0.005319811 0.03080857 -0.06771225 0.0539121
-#> X          0.995546929 0.04391409  0.90950693 1.0840548
+#>              Estimate  Est.Error        Q2.5      Q97.5
+#> Intercept -0.01682558 0.03212334 -0.08106163 0.04563808
+#> X          1.02703416 0.04489833  0.93782571 1.11459498
 brms::fixef(bfit_collider)
-#>              Estimate  Est.Error        Q2.5     Q97.5
-#> Intercept  0.02383208 0.02230806 -0.01984701 0.0675004
-#> X         -0.03812580 0.03953551 -0.11759785 0.0369586
-#> C          0.48796802 0.01132591  0.46701251 0.5104704
+#>               Estimate  Est.Error        Q2.5      Q97.5
+#> Intercept  0.016586910 0.02256976 -0.02856563 0.06019739
+#> X         -0.009981922 0.03977826 -0.08825590 0.06573584
+#> C          0.500729935 0.01144852  0.47764447 0.52334421
 ```
 
 Bayesian G-computation does the same steps as the frequentist version,
@@ -385,8 +385,8 @@ ate_draws <- rbind(
 aggregate(ate ~ model, data = ate_draws,
           FUN = function(x) round(quantile(x, c(0.025, 0.5, 0.975)), 2))
 #>                  model ate.2.5% ate.50% ate.97.5%
-#> 1                Y ~ X     0.91    1.00      1.08
-#> 2 Y ~ X + C (collider)    -0.12   -0.04      0.04
+#> 1                Y ~ X     0.94    1.03      1.11
+#> 2 Y ~ X + C (collider)    -0.09   -0.01      0.07
 ```
 
 ``` r

@@ -132,7 +132,7 @@ cat(dag_to_sim_script(mundlak_dag, n = 500, outcome_type = "continuous"))
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 500
 #> 
 #> # --- 1. Path Coefficients ---
@@ -178,7 +178,7 @@ cat(dag_to_sim_script(mundlak_dag, n = 500, outcome_type = "continuous",
 #> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
 #> # ==========================================================================
 #> 
-#> set.seed(1747)
+#> set.seed(16)
 #> n <- 500
 #> 
 #> # --- 1. Path Coefficients ---
@@ -223,7 +223,7 @@ coefficients not listed are 1.
 ``` r
 
 simulate_groups <- function(coefficients = list(), n_groups = 30, n = 500,
-                            seed = 1747) {
+                            seed = 16) {
   b <- modifyList(list(b_U_X = 1, b_U_Y = 1, b_Z_Y = 1, b_X_Y = 1),
                   coefficients)
   set.seed(seed)
@@ -249,13 +249,13 @@ All path coefficients are 1, so the true effect of `X` on `Y` is 1.
 
 d <- simulate_groups()
 head(d)
-#>    G             Z          X           Y       Xbar
-#> 1  7  0.4175366968 -2.1401971 -1.64521999 -1.1577199
-#> 2 22  0.4368303749 -0.9526677  0.07463612  0.2969503
-#> 3  1  0.0005265747 -0.4708513 -3.02747129 -1.8702791
-#> 4 26 -1.0517696470 -2.4558626 -4.76847505 -1.2906877
-#> 5 26 -1.0517696470 -0.2837135 -1.71473954 -1.2906877
-#> 6  1  0.0005265747 -3.1576361 -3.77340565 -1.8702791
+#>    G          Z           X          Y        Xbar
+#> 1  1 -1.9306679  1.40036097 -0.1229792  0.82954259
+#> 2 27  0.9522224  1.93198339  2.7954947  1.11424209
+#> 3 29  0.4931587  2.01838741  3.6627942  1.17496793
+#> 4 15 -1.2509066  0.48515160 -3.1448603 -0.14037825
+#> 5 11  0.6098214 -1.16864400 -1.2393064 -0.09247237
+#> 6  8 -0.7490071  0.02396852 -1.8772854  0.18063808
 ```
 
 ### User-supplied coefficients
@@ -270,7 +270,7 @@ d_custom <- simulate_groups(list(b_X_Y = 0.5, b_U_X = 2))
 c(naive   = coef(lm(Y ~ X + Z, data = d_custom))[["X"]],
   mundlak = coef(lm(Y ~ X + Xbar + Z, data = d_custom))[["X"]])
 #>     naive   mundlak 
-#> 0.9258481 0.5441315
+#> 0.8697394 0.5053032
 ```
 
 The rest of this vignette uses `d`, the data simulated with the default
@@ -291,7 +291,7 @@ gcomp_code <- emit_gcomputation_script(mundlak_dag, include_bootstrap = FALSE)
 #> the generated script does not adjust for confounding, so its estimate is
 #> biased.
 eval(parse(text = gcomp_code))
-#> Estimated Marginal ATE (G-computation): 1.541596
+#> Estimated Marginal ATE (G-computation): 1.594366
 ```
 
 ### Naive, fixed effects and Mundlak regressions
@@ -313,16 +313,16 @@ fits <- list(
 )
 t(sapply(fits, function(f) c(estimate = coef(f)[["X"]], confint(f)["X", ])))
 #>                           estimate     2.5 %   97.5 %
-#> Naive: Y ~ X + Z          1.575123 1.5033261 1.646919
-#> Fixed effects: Y ~ X + G  1.044131 0.9537793 1.134484
-#> Mundlak: Y ~ X + Xbar + Z 1.044131 0.9507793 1.137484
+#> Naive: Y ~ X + Z          1.392211 1.3071562 1.477266
+#> Fixed effects: Y ~ X + G  1.005303 0.9139945 1.096612
+#> Mundlak: Y ~ X + Xbar + Z 1.005303 0.9118771 1.098729
 ```
 
 ## 6. Bayesian estimation with brms
 
 The book fits these models with *brms*. A multilevel model with a random
 intercept for each group partly pools the group intercepts. Without the
-Mundlak term it is still biased, because the random intercepts are
+Mundlak term it can still be biased, because the random intercepts are
 assumed to be unrelated to `X`. Adding `Xbar` removes that bias.
 
 Each fit is saved in `vignettes/brms-fits/` and reloaded when the
@@ -335,7 +335,7 @@ fit_brm <- function(formula, data, name) {
   dir.create("brms-fits", showWarnings = FALSE)
   brms::brm(formula, data = data,
             prior = brms::prior(normal(0, 2), class = "b"),
-            chains = 2, cores = 2, iter = 2000, seed = 1747,
+            chains = 2, cores = 2, iter = 2000, seed = 16,
             refresh = 0, silent = 2,
             # Save the fit to brms-fits/<name>.rds and reload it on later
             # builds; refit only if the data, formula, prior or Stan code change
@@ -349,11 +349,11 @@ bfit_naive   <- fit_brm(Y ~ X + Z, d, "mundlak-naive")
 bfit_ranef   <- fit_brm(Y ~ X + Z + (1 | G), d, "mundlak-ranef")
 bfit_mundlak <- fit_brm(Y ~ X + Xbar + Z + (1 | G), d, "mundlak-mundlak")
 brms::fixef(bfit_mundlak)
-#>             Estimate  Est.Error       Q2.5     Q97.5
-#> Intercept 0.08877447 0.06685404 -0.0424298 0.2252739
-#> X         1.04623479 0.04659433  0.9550703 1.1371687
-#> Xbar      0.89603205 0.07910994  0.7437388 1.0474420
-#> Z         0.97257195 0.08055671  0.8191658 1.1413984
+#>             Estimate  Est.Error       Q2.5      Q97.5
+#> Intercept -0.1096352 0.06587855 -0.2341133 0.02009787
+#> X          1.0044948 0.04630937  0.9149601 1.09294394
+#> Xbar       1.0021126 0.09414973  0.8097781 1.18132377
+#> Z          0.9553972 0.05515467  0.8480243 1.06266755
 ```
 
 `X` is continuous here, so its effect is the coefficient `b_X`, and its
@@ -371,9 +371,9 @@ ate_draws <- rbind(
 aggregate(ate ~ model, data = ate_draws,
           FUN = function(x) round(quantile(x, c(0.025, 0.5, 0.975)), 2))
 #>                          model ate.2.5% ate.50% ate.97.5%
-#> 1    Mundlak: + Xbar + (1 | G)     0.96    1.05      1.14
-#> 2             Naive: Y ~ X + Z     1.50    1.57      1.64
-#> 3 Random intercepts: + (1 | G)     1.01    1.11      1.19
+#> 1    Mundlak: + Xbar + (1 | G)     0.91    1.00      1.09
+#> 2             Naive: Y ~ X + Z     1.31    1.39      1.48
+#> 3 Random intercepts: + (1 | G)     0.96    1.06      1.15
 ```
 
 ``` r
@@ -389,8 +389,11 @@ ggplot(ate_draws, aes(x = ate, fill = model)) +
 ![](classic-mundlak_files/figure-html/brms-plot-1.png)
 
 The naive posterior is centered well above 1. The random-intercepts
-posterior is closer but still biased. The Mundlak posterior is centered
-near the true effect, and the model still estimates the effect of `Z`.
+posterior is closer to the truth, because partial pooling absorbs much
+of each group’s confounding, but it can still be pulled towards the
+naive estimate: how far depends on the group sizes and on how much `U`
+varies between groups. The Mundlak posterior is centered near the true
+effect, and the model still estimates the effect of `Z`.
 
 ## Summary
 
