@@ -34,3 +34,12 @@ adjustment set from the DAG.
   : Generate G-Computation Estimation Script from a DAG
 - [`emit_ipw_script()`](https://bjklab.github.io/dagon/reference/emit_ipw_script.md)
   : Generate IPW Estimation Script from a DAG
+
+## Write a report
+
+Write an R Markdown report that works through a DAG with every dagon
+function, from drawing it to frequentist and Bayesian estimates of the
+effect.
+
+- [`dag_to_report()`](https://bjklab.github.io/dagon/reference/dag_to_report.md)
+  : Generate an R Markdown Report from a DAG

@@ -38,6 +38,11 @@ It includes:
   which lists every path between two variables in a DAG as a *gt* table,
   marking each path as open or closed either without adjustment or after
   conditioning on an adjustment set, with open paths highlighted
+- [`dag_to_report()`](https://bjklab.github.io/dagon/reference/dag_to_report.md),
+  which writes an R Markdown report for a DAG that works through all of
+  the functions above, from drawing the DAG to simulating data with your
+  path coefficients and comparing frequentist and Bayesian (*brms*)
+  estimates with the true effect
 
 ## Website
 
@@ -173,6 +178,39 @@ dag_paths_table(dag_paths, adjusted = TRUE)
 # Open paths with a chosen adjustment set: conditioning on the collider C
 # opens X -> C <- Y, and conditioning on the mediator M closes X -> M -> Y
 dag_paths_table(dag_paths, adjustment_set = c("Z", "M", "C"))
+```
+
+## Report Example
+
+[`dag_to_report()`](https://bjklab.github.io/dagon/reference/dag_to_report.md)
+writes an R Markdown report that follows the vignettes’ workflow for any
+DAG. By default it is saved to the working directory as
+`dag_<date>_<time>.Rmd`; a path with a directory, such as
+`"reports/confounder.Rmd"`, saves it there instead, creating the
+directory if needed.
+
+``` r
+
+library(dagon)
+library(dagitty)
+
+dag_confounder <- dagitty('dag {
+  X [exposure, pos="0,0"]
+  Z [pos="1,1"]
+  Y [outcome, pos="2,0"]
+
+  Z -> X
+  Z -> Y
+  X -> Y
+}')
+
+# Write the report with user-supplied path coefficients (unlisted paths are 1)
+report <- dag_to_report(dag_confounder,
+                        coefficients = list(b_X_Y = 0.5, "Z -> Y" = 2),
+                        report_filename = "reports/confounder.Rmd")
+
+# Render it to HTML
+rmarkdown::render(report)
 ```
 
 ## Classic DAG Structures
@@ -384,6 +422,15 @@ adjustment set from the DAG.
   : Generate G-Computation Estimation Script from a DAG
 - [`emit_ipw_script()`](https://bjklab.github.io/dagon/reference/emit_ipw_script.md)
   : Generate IPW Estimation Script from a DAG
+
+## Write a report
+
+Write an R Markdown report that works through a DAG with every dagon
+function, from drawing it to frequentist and Bayesian estimates of the
+effect.
+
+- [`dag_to_report()`](https://bjklab.github.io/dagon/reference/dag_to_report.md)
+  : Generate an R Markdown Report from a DAG
 
 # Articles
 

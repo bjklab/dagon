@@ -10,8 +10,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Plotting and Simulating Data from Causal DAGs">
-<meta name="description" content="Draws causal directed acyclic graphs (DAGs) with observed variables as plain letters and latent variables as circled letters, generates executable R scripts that simulate synthetic data from a DAG, and generates R scripts that estimate causal effects by G-computation and inverse probability weighting, and tabulates open and closed paths between variables with and without adjustment, following the conventions of Bendixen and Purzycki (2026) &quot;The Data Analysts Guide to Cause and Effect&quot; (companion website &lt;https://theissbendixen.com/dag-book/&gt;) and McElreath (2020) &quot;Statistical Rethinking&quot; &lt;doi:10.1201/9780429029608&gt; (companion rethinking' package &lt;https://github.com/rmcelreath/rethinking&gt;).">
-<meta property="og:description" content="Draws causal directed acyclic graphs (DAGs) with observed variables as plain letters and latent variables as circled letters, generates executable R scripts that simulate synthetic data from a DAG, and generates R scripts that estimate causal effects by G-computation and inverse probability weighting, and tabulates open and closed paths between variables with and without adjustment, following the conventions of Bendixen and Purzycki (2026) &quot;The Data Analysts Guide to Cause and Effect&quot; (companion website &lt;https://theissbendixen.com/dag-book/&gt;) and McElreath (2020) &quot;Statistical Rethinking&quot; &lt;doi:10.1201/9780429029608&gt; (companion rethinking' package &lt;https://github.com/rmcelreath/rethinking&gt;).">
+<meta name="description" content="Draws causal directed acyclic graphs (DAGs) with observed variables as plain letters and latent variables as circled letters, generates executable R scripts that simulate synthetic data from a DAG, and generates R scripts that estimate causal effects by G-computation and inverse probability weighting, tabulates open and closed paths between variables with and without adjustment, and writes R Markdown reports that work through a DAG with all of these functions, following the conventions of Bendixen and Purzycki (2026) &quot;The Data Analysts Guide to Cause and Effect&quot; (companion website &lt;https://theissbendixen.com/dag-book/&gt;) and McElreath (2020) &quot;Statistical Rethinking&quot; &lt;doi:10.1201/9780429029608&gt; (companion rethinking' package &lt;https://github.com/rmcelreath/rethinking&gt;).">
+<meta property="og:description" content="Draws causal directed acyclic graphs (DAGs) with observed variables as plain letters and latent variables as circled letters, generates executable R scripts that simulate synthetic data from a DAG, and generates R scripts that estimate causal effects by G-computation and inverse probability weighting, tabulates open and closed paths between variables with and without adjustment, and writes R Markdown reports that work through a DAG with all of these functions, following the conventions of Bendixen and Purzycki (2026) &quot;The Data Analysts Guide to Cause and Effect&quot; (companion website &lt;https://theissbendixen.com/dag-book/&gt;) and McElreath (2020) &quot;Statistical Rethinking&quot; &lt;doi:10.1201/9780429029608&gt; (companion rethinking' package &lt;https://github.com/rmcelreath/rethinking&gt;).">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -75,6 +75,8 @@
 <code><a href="reference/emit_ipw_script.html">emit_ipw_script()</a></code>, which writes an executable R script that estimates the effect of a binary exposure on an outcome by inverse probability weighting, with stabilized or unstabilized weights from a propensity score model on a minimal adjustment set, a weighted marginal structural model, and an optional bootstrapped confidence interval (Section 3.1)</li>
 <li>
 <code><a href="reference/dag_paths_table.html">dag_paths_table()</a></code>, which lists every path between two variables in a DAG as a <em>gt</em> table, marking each path as open or closed either without adjustment or after conditioning on an adjustment set, with open paths highlighted</li>
+<li>
+<code><a href="reference/dag_to_report.html">dag_to_report()</a></code>, which writes an R Markdown report for a DAG that works through all of the functions above, from drawing the DAG to simulating data with your path coefficients and comparing frequentist and Bayesian (<em>brms</em>) estimates with the true effect</li>
 </ul>
 </div>
 <div class="section level2">
@@ -210,10 +212,36 @@
 <span><span class="fu"><a href="reference/dag_paths_table.html">dag_paths_table</a></span><span class="op">(</span><span class="va">dag_paths</span>, adjustment_set <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Z"</span>, <span class="st">"M"</span>, <span class="st">"C"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
+<h2 id="report-example">Report Example<a class="anchor" aria-label="anchor" href="#report-example"></a>
+</h2>
+<p><code><a href="reference/dag_to_report.html">dag_to_report()</a></code> writes an R Markdown report that follows the vignettes’ workflow for any DAG. By default it is saved to the working directory as <code>dag_&lt;date&gt;_&lt;time&gt;.Rmd</code>; a path with a directory, such as <code>"reports/confounder.Rmd"</code>, saves it there instead, creating the directory if needed.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://bjklab.github.io/dagon/">dagon</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://www.dagitty.net" class="external-link">dagitty</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">dag_confounder</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/dagitty/man/dagitty.html" class="external-link">dagitty</a></span><span class="op">(</span><span class="st">'dag {</span></span>
+<span><span class="st">  X [exposure, pos="0,0"]</span></span>
+<span><span class="st">  Z [pos="1,1"]</span></span>
+<span><span class="st">  Y [outcome, pos="2,0"]</span></span>
+<span><span class="st"></span></span>
+<span><span class="st">  Z -&gt; X</span></span>
+<span><span class="st">  Z -&gt; Y</span></span>
+<span><span class="st">  X -&gt; Y</span></span>
+<span><span class="st">}'</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Write the report with user-supplied path coefficients (unlisted paths are 1)</span></span>
+<span><span class="va">report</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/dag_to_report.html">dag_to_report</a></span><span class="op">(</span><span class="va">dag_confounder</span>,</span>
+<span>                        coefficients <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b_X_Y <span class="op">=</span> <span class="fl">0.5</span>, <span class="st">"Z -&gt; Y"</span> <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span>
+<span>                        report_filename <span class="op">=</span> <span class="st">"reports/confounder.Rmd"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Render it to HTML</span></span>
+<span><span class="fu">rmarkdown</span><span class="fu">::</span><span class="fu"><a href="https://pkgs.rstudio.com/rmarkdown/reference/render.html" class="external-link">render</a></span><span class="op">(</span><span class="va">report</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
 <h2 id="classic-dag-structures">Classic DAG Structures<a class="anchor" aria-label="anchor" href="#classic-dag-structures"></a>
 </h2>
 <p>Five classic structures show why the adjustment set matters. In the first four, the total effect of <code>X</code> on <code>Y</code> needs no adjustment, and adjusting for the “obvious” extra variable gives a biased estimate. The fifth, group-level confounding, needs adjustment for a variable that is never measured. Each structure has its own <a href="https://bjklab.github.io/dagon/articles/">article</a> on the package website, working from the DAG through simulation to frequentist and Bayesian (<em>brms</em>) estimates. With every simulated path coefficient equal to 1, the true total effect is the number of directed paths from <code>X</code> to <code>Y</code>.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://bjklab.github.io/dagon/">dagon</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">mediator_dag</span>  <span class="op">&lt;-</span> <span class="st">"dag { X [exposure]; Y [outcome]; X -&gt; M -&gt; Y; X -&gt; Y }"</span></span>
@@ -236,7 +264,7 @@
 <h3 id="single-mediator">Single Mediator<a class="anchor" aria-label="anchor" href="#single-mediator"></a>
 </h3>
 <p><code>X</code> affects <code>Y</code> directly and through <code>M</code>. Adjusting for <code>M</code> closes the indirect path, leaving only the direct effect.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/plot_dag_custom.html">plot_dag_custom</a></span><span class="op">(</span><span class="va">mediator_dag</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/dag_paths_table.html">dag_paths_table</a></span><span class="op">(</span><span class="va">mediator_dag</span><span class="op">)</span>                          <span class="co"># both causal paths open</span></span>
 <span><span class="fu"><a href="reference/dag_paths_table.html">dag_paths_table</a></span><span class="op">(</span><span class="va">mediator_dag</span>, adjustment_set <span class="op">=</span> <span class="st">"M"</span><span class="op">)</span>    <span class="co"># indirect path closed</span></span>
@@ -246,7 +274,7 @@
 <h3 id="multiple-mediators">Multiple Mediators<a class="anchor" aria-label="anchor" href="#multiple-mediators"></a>
 </h3>
 <p><code>X</code> affects <code>Y</code> through <code>M1</code>, through <code>M2</code>, and directly. Each path gets its own coefficient in the simulation script.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/plot_dag_custom.html">plot_dag_custom</a></span><span class="op">(</span><span class="va">mediators_dag</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="reference/dag_to_sim_script.html">dag_to_sim_script</a></span><span class="op">(</span><span class="va">mediators_dag</span>, n <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span><span class="op">)</span>       <span class="co"># b_X_M1, b_M1_Y, ...</span></span>
 <span><span class="fu"><a href="reference/dag_paths_table.html">dag_paths_table</a></span><span class="op">(</span><span class="va">mediators_dag</span>, adjustment_set <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"M1"</span>, <span class="st">"M2"</span><span class="op">)</span><span class="op">)</span>  <span class="co"># only X -&gt; Y open</span></span>
@@ -256,7 +284,7 @@
 <h3 id="collider">Collider<a class="anchor" aria-label="anchor" href="#collider"></a>
 </h3>
 <p><code>C</code> is caused by both <code>X</code> and <code>Y</code>. The path through <code>C</code> is closed until <code>C</code> is adjusted for, which opens it.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/plot_dag_custom.html">plot_dag_custom</a></span><span class="op">(</span><span class="va">collider_dag</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/dag_paths_table.html">dag_paths_table</a></span><span class="op">(</span><span class="va">collider_dag</span><span class="op">)</span>                          <span class="co"># X -&gt; C &lt;- Y closed</span></span>
 <span><span class="fu"><a href="reference/dag_paths_table.html">dag_paths_table</a></span><span class="op">(</span><span class="va">collider_dag</span>, adjustment_set <span class="op">=</span> <span class="st">"C"</span><span class="op">)</span>    <span class="co"># X -&gt; C &lt;- Y opened</span></span>
@@ -266,7 +294,7 @@
 <h3 id="m-bias">M-Bias<a class="anchor" aria-label="anchor" href="#m-bias"></a>
 </h3>
 <p><code>M</code> is a collider between unobserved causes of <code>X</code> (<code>U1</code>) and of <code>Y</code> (<code>U2</code>), drawn as circled letters. <code>M</code> can look like a confounder, but the minimal adjustment set is empty, and adjusting for <code>M</code> opens <code>X &lt;- U1 -&gt; M &lt;- U2 -&gt; Y</code>.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/plot_dag_custom.html">plot_dag_custom</a></span><span class="op">(</span><span class="va">m_bias_dag</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/dag_paths_table.html">dag_paths_table</a></span><span class="op">(</span><span class="va">m_bias_dag</span>, adjusted <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>           <span class="co"># minimal set: (none needed)</span></span>
 <span><span class="fu"><a href="reference/dag_paths_table.html">dag_paths_table</a></span><span class="op">(</span><span class="va">m_bias_dag</span>, adjustment_set <span class="op">=</span> <span class="st">"M"</span><span class="op">)</span>      <span class="co"># M-bias path opened</span></span>
@@ -276,12 +304,12 @@
 <h3 id="group-level-confounding-mundlak-machine">Group-Level Confounding (Mundlak Machine)<a class="anchor" aria-label="anchor" href="#group-level-confounding-mundlak-machine"></a>
 </h3>
 <p>Individuals are nested in groups, and an unobserved group-level trait <code>U</code> causes both <code>X</code> and <code>Y</code>; <code>Z</code> is an observed group-level cause of <code>Y</code> (Bendixen &amp; Purzycki, 2026, Chapter 7). The backdoor path <code>X &lt;- U -&gt; Y</code> stays open after adjusting for <code>Z</code>, and because <code>U</code> is latent, no valid adjustment set exists.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/plot_dag_custom.html">plot_dag_custom</a></span><span class="op">(</span><span class="va">mundlak_dag</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/dag_paths_table.html">dag_paths_table</a></span><span class="op">(</span><span class="va">mundlak_dag</span>, adjustment_set <span class="op">=</span> <span class="st">"Z"</span><span class="op">)</span>     <span class="co"># X &lt;- U -&gt; Y still open</span></span>
 <span><span class="fu"><a href="reference/dag_paths_table.html">dag_paths_table</a></span><span class="op">(</span><span class="va">mundlak_dag</span>, adjusted <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>          <span class="co"># warns: no valid adjustment set</span></span></code></pre></div>
 <p><code>U</code> is constant within each group, so its effect on <code>X</code> is carried by the group mean of <code>X</code>. Adding that group mean (<code>Xbar</code>) to the model is the Mundlak device. It closes the backdoor path in the same way as group fixed effects, while still allowing group-level covariates like <code>Z</code>. <code><a href="reference/dag_to_sim_script.html">dag_to_sim_script()</a></code> simulates independent rows, so the grouped data are simulated by hand.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1747</span><span class="op">)</span></span>
 <span><span class="va">n_groups</span> <span class="op">&lt;-</span> <span class="fl">30</span></span>
 <span><span class="va">n</span>        <span class="op">&lt;-</span> <span class="fl">1500</span></span>
@@ -303,7 +331,7 @@
 <div class="section level2">
 <h2 id="extended-workflow">Extended Workflow<a class="anchor" aria-label="anchor" href="#extended-workflow"></a>
 </h2>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co">#' load libraries</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://bjklab.github.io/dagon/">dagon</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://www.dagitty.net" class="external-link">dagitty</a></span><span class="op">)</span></span>

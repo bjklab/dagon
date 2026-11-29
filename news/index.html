@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,14 @@
       <small>Source: <a href="https://github.com/bjklab/dagon/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.1.3" id="dagon-013">dagon 0.1.3<a class="anchor" aria-label="anchor" href="#dagon-013"></a></h2>
+<div class="section level3">
+<h3 id="new-features-0-1-3">New features<a class="anchor" aria-label="anchor" href="#new-features-0-1-3"></a></h3>
+<ul><li>
+<code><a href="../reference/dag_to_report.html">dag_to_report()</a></code> writes an R Markdown report for a DAG that follows the vignettes’ workflow with every <em>dagon</em> function: it draws the DAG, lists its paths and adjustment set, simulates data with user-supplied path coefficients, works out the true total effect from them, and compares it with regression, G-computation, inverse probability weighting and Bayesian (<em>brms</em>) G-computation estimates. The report is saved to the working directory as <code>dag_&lt;date&gt;_&lt;time&gt;.Rmd</code> by default, or to a subdirectory given in <code>report_filename</code> (created if needed). Its <em>brms</em> fits are saved next to it and reloaded on later renders; <code>include_brms = FALSE</code> leaves the Bayesian section out.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.2" id="dagon-012">dagon 0.1.2<a class="anchor" aria-label="anchor" href="#dagon-012"></a></h2>
 <div class="section level3">
