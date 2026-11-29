@@ -1,3 +1,18 @@
+# dagon 0.1.3
+
+## New features
+
+* `dag_to_report()` writes an R Markdown report for a DAG that follows the
+  vignettes' workflow with every *dagon* function: it draws the DAG, lists
+  its paths and adjustment set, simulates data with user-supplied path
+  coefficients, works out the true total effect from them, and compares it
+  with regression, G-computation, inverse probability weighting and Bayesian
+  (*brms*) G-computation estimates. The report is saved to the working
+  directory as `dag_<date>_<time>.Rmd` by default, or to a subdirectory given
+  in `report_filename` (created if needed). Its *brms* fits are saved next to
+  it and reloaded on later renders; `include_brms = FALSE` leaves the
+  Bayesian section out.
+
 # dagon 0.1.2
 
 ## New features

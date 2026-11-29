@@ -35,6 +35,13 @@ reference:
     contents:
       - emit_gcomputation_script
       - emit_ipw_script
+  - title: Write a report
+    desc: >
+      Write an R Markdown report that works through a DAG with every dagon
+      function, from drawing it to frequentist and Bayesian estimates of the
+      effect.
+    contents:
+      - dag_to_report
 
 articles:
   - title: Classic DAG Structures
