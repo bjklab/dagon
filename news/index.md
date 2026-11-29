@@ -1,0 +1,66 @@
+# Changelog
+
+## dagon 0.1.1
+
+### Documentation
+
+- A pkgdown website, <https://bjklab.github.io/dagon/>, is built and
+  deployed to GitHub Pages by a GitHub Actions workflow on each push to
+  `main`.
+
+- Five vignettes, one for each classic DAG structure, start from a DAG
+  in *dagitty* and work through each *dagon* function: drawing the DAG
+  with
+  [`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md),
+  listing its paths with
+  [`dag_paths_table()`](https://bjklab.github.io/dagon/reference/dag_paths_table.md),
+  simulating data with
+  [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md),
+  and estimating the effect with
+  [`emit_gcomputation_script()`](https://bjklab.github.io/dagon/reference/emit_gcomputation_script.md),
+  [`emit_ipw_script()`](https://bjklab.github.io/dagon/reference/emit_ipw_script.md)
+  and Bayesian (*brms*) models, including Bayesian G-computation:
+
+  - [`vignette("classic-mediator")`](https://bjklab.github.io/dagon/articles/classic-mediator.md):
+    a single mediator.
+  - [`vignette("classic-mediators")`](https://bjklab.github.io/dagon/articles/classic-mediators.md):
+    multiple mediators.
+  - [`vignette("classic-collider")`](https://bjklab.github.io/dagon/articles/classic-collider.md):
+    a collider.
+  - [`vignette("classic-m-bias")`](https://bjklab.github.io/dagon/articles/classic-m-bias.md):
+    M-bias.
+  - [`vignette("classic-mundlak")`](https://bjklab.github.io/dagon/articles/classic-mundlak.md):
+    group-level confounding by an unobserved group trait, handled with
+    the Mundlak device (the group mean of the exposure), following
+    Chapter 7 of Bendixen & Purzycki (2026).
+
+- Each vignette sets node positions in its DAG, so the exposure `X` is
+  drawn on the left, the outcome `Y` on the right, and other variables
+  in between.
+
+- The vignettes’ *brms* fits are saved in `vignettes/brms-fits/` and
+  reloaded when the vignettes are rebuilt. Stan runs again only if a
+  model’s data, formula, prior or Stan code change.
+
+- The README adds a group-level confounding (Mundlak) example to the
+  classic DAG structures, links to the website, and shows its list of
+  functions as a bulleted list.
+
+### Minor improvements
+
+- `DESCRIPTION` lists the website and issue tracker, and suggests
+  *brms*, *cmdstanr* (from <https://stan-dev.r-universe.dev>), *knitr*
+  and *rmarkdown* for the vignettes.
+
+- A new test checks that the group-level confounding DAG has no valid
+  adjustment set and that the Mundlak estimate recovers the true effect.
+
+## dagon 0.1.0
+
+- Initial version, with
+  [`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md),
+  [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md),
+  [`emit_gcomputation_script()`](https://bjklab.github.io/dagon/reference/emit_gcomputation_script.md),
+  [`emit_ipw_script()`](https://bjklab.github.io/dagon/reference/emit_ipw_script.md)
+  and
+  [`dag_paths_table()`](https://bjklab.github.io/dagon/reference/dag_paths_table.md).

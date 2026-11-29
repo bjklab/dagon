@@ -27,7 +27,11 @@ Companion R package 'rethinking':
 
 Useful links:
 
+- <https://bjklab.github.io/dagon/>
+
 - <https://github.com/bjklab/dagon>
+
+- Report bugs at <https://github.com/bjklab/dagon/issues>
 
 ## Author
 

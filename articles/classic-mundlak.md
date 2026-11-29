@@ -26,18 +26,24 @@ library(ggplot2)
 cause of `Y`. The DAG does not show the grouping itself, only which
 variables vary by group (`U` and `Z`).
 
+Each node’s `pos="x,y"` attribute sets where
+[`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md)
+draws it: the exposure `X` on the left, the outcome `Y` on the right,
+and the other variables in between (a larger `y` is drawn higher).
+
 ``` r
 
-mundlak_dag <- dagitty("dag {
-  U [latent]
-  X [exposure]
-  Y [outcome]
+mundlak_dag <- dagitty('dag {
+  X [exposure, pos="0,0"]
+  U [latent, pos="1,1"]
+  Z [pos="1,-1"]
+  Y [outcome, pos="2,0"]
 
   U -> X
   U -> Y
   Z -> Y
   X -> Y
-}")
+}')
 ```
 
 ## 2. Draw the DAG
@@ -290,8 +296,8 @@ ggplot(ate_draws, aes(x = ate, fill = model)) +
 
 ![](classic-mundlak_files/figure-html/brms-plot-1.png)
 
-The naive posterior is centred well above 1. The random-intercepts
-posterior is closer but still biased. The Mundlak posterior is centred
+The naive posterior is centered well above 1. The random-intercepts
+posterior is closer but still biased. The Mundlak posterior is centered
 near the true effect, and the model still estimates the effect of `Z`.
 
 ## Summary

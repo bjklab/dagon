@@ -11,33 +11,33 @@ Rethinking*](https://doi.org/10.1201/9780429029608) (McElreath, 2020)
 with its [*rethinking*](https://github.com/rmcelreath/rethinking)
 package.
 
-It includes:  
-+
-[`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md),
-which plots a DAG with observed variables as plain letters and
-unobserved (latent) variables as circled letters, on a blank white
-background +
-[`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md),
-which writes an executable R script that simulates synthetic data from a
-DAG in topological order, with named path coefficients, Gaussian noise
-for continuous variables, and
-[`plogis()`](https://rdrr.io/r/stats/Logistic.html) for binary
-variables +
-[`emit_gcomputation_script()`](https://bjklab.github.io/dagon/reference/emit_gcomputation_script.md),
-which writes an executable R script that estimates the average treatment
-effect of an exposure on an outcome by G-computation, adjusting for a
-minimal adjustment set from the DAG, with an optional bootstrapped
-confidence interval (Section 3.2) +
-[`emit_ipw_script()`](https://bjklab.github.io/dagon/reference/emit_ipw_script.md),
-which writes an executable R script that estimates the effect of a
-binary exposure on an outcome by inverse probability weighting, with
-stabilized or unstabilized weights from a propensity score model on a
-minimal adjustment set, a weighted marginal structural model, and an
-optional bootstrapped confidence interval (Section 3.1) +
-[`dag_paths_table()`](https://bjklab.github.io/dagon/reference/dag_paths_table.md),
-which lists every path between two variables in a DAG as a *gt* table,
-marking each path as open or closed either without adjustment or after
-conditioning on an adjustment set, with open paths highlighted
+It includes:
+
+- [`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md),
+  which plots a DAG with observed variables as plain letters and
+  unobserved (latent) variables as circled letters, on a blank white
+  background
+- [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md),
+  which writes an executable R script that simulates synthetic data from
+  a DAG in topological order, with named path coefficients, Gaussian
+  noise for continuous variables, and
+  [`plogis()`](https://rdrr.io/r/stats/Logistic.html) for binary
+  variables
+- [`emit_gcomputation_script()`](https://bjklab.github.io/dagon/reference/emit_gcomputation_script.md),
+  which writes an executable R script that estimates the average
+  treatment effect of an exposure on an outcome by G-computation,
+  adjusting for a minimal adjustment set from the DAG, with an optional
+  bootstrapped confidence interval (Section 3.2)
+- [`emit_ipw_script()`](https://bjklab.github.io/dagon/reference/emit_ipw_script.md),
+  which writes an executable R script that estimates the effect of a
+  binary exposure on an outcome by inverse probability weighting, with
+  stabilized or unstabilized weights from a propensity score model on a
+  minimal adjustment set, a weighted marginal structural model, and an
+  optional bootstrapped confidence interval (Section 3.1)
+- [`dag_paths_table()`](https://bjklab.github.io/dagon/reference/dag_paths_table.md),
+  which lists every path between two variables in a DAG as a *gt* table,
+  marking each path as open or closed either without adjustment or after
+  conditioning on an adjustment set, with open paths highlighted
 
 ## Website
 

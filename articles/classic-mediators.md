@@ -18,16 +18,23 @@ library(ggplot2)
 
 ## 1. Specify the DAG
 
+Each node’s `pos="x,y"` attribute sets where
+[`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md)
+draws it: the exposure `X` on the left, the outcome `Y` on the right,
+and the other variables in between (a larger `y` is drawn higher).
+
 ``` r
 
-mediators_dag <- dagitty("dag {
-  X [exposure]
-  Y [outcome]
+mediators_dag <- dagitty('dag {
+  X [exposure, pos="0,0"]
+  M1 [pos="1,1"]
+  M2 [pos="1,-1"]
+  Y [outcome, pos="2,0"]
 
   X -> M1 -> Y
   X -> M2 -> Y
   X -> Y
-}")
+}')
 ```
 
 ## 2. Draw the DAG
@@ -329,7 +336,7 @@ ggplot(ate_draws, aes(x = ate, fill = model)) +
 
 ![](classic-mediators_files/figure-html/brms-plot-1.png)
 
-The posteriors are centred near 3, 2 and 1: each mediator in the model
+The posteriors are centered near 3, 2 and 1: each mediator in the model
 takes one causal path out of the estimate.
 
 ## Summary

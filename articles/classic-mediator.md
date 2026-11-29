@@ -18,15 +18,21 @@ library(ggplot2)
 
 ## 1. Specify the DAG
 
+Each node’s `pos="x,y"` attribute sets where
+[`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md)
+draws it: the exposure `X` on the left, the outcome `Y` on the right,
+and the other variables in between (a larger `y` is drawn higher).
+
 ``` r
 
-mediator_dag <- dagitty("dag {
-  X [exposure]
-  Y [outcome]
+mediator_dag <- dagitty('dag {
+  X [exposure, pos="0,0"]
+  M [pos="1,1"]
+  Y [outcome, pos="2,0"]
 
   X -> M -> Y
   X -> Y
-}")
+}')
 ```
 
 ## 2. Draw the DAG
@@ -301,8 +307,8 @@ ggplot(ate_draws, aes(x = ate, fill = model)) +
 
 ![](classic-mediator_files/figure-html/brms-plot-1.png)
 
-The posterior for the model without `M` is centred on the total effect
-(2). The posterior for the model with `M` is centred on the direct
+The posterior for the model without `M` is centered on the total effect
+(2). The posterior for the model with `M` is centered on the direct
 effect (1).
 
 ## Summary

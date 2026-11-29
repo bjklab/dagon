@@ -18,15 +18,21 @@ library(ggplot2)
 
 ## 1. Specify the DAG
 
+Each node’s `pos="x,y"` attribute sets where
+[`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md)
+draws it: the exposure `X` on the left, the outcome `Y` on the right,
+and the other variables in between (a larger `y` is drawn higher).
+
 ``` r
 
-collider_dag <- dagitty("dag {
-  X [exposure]
-  Y [outcome]
+collider_dag <- dagitty('dag {
+  X [exposure, pos="0,0"]
+  C [pos="1,-1"]
+  Y [outcome, pos="2,0"]
 
   X -> C <- Y
   X -> Y
-}")
+}')
 ```
 
 ## 2. Draw the DAG
@@ -298,7 +304,7 @@ ggplot(ate_draws, aes(x = ate, fill = model)) +
 ![](classic-collider_files/figure-html/brms-plot-1.png)
 
 More data or a stronger prior does not fix this. The posterior for the
-model with `C` is precise, and it is centred on the wrong value.
+model with `C` is precise, and it is centered on the wrong value.
 
 ## Summary
 
