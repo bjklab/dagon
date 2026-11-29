@@ -103,8 +103,26 @@ dag_paths_table(mundlak_dag, adjusted = TRUE)
 ## 4. Simulate data
 
 [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md)
+writes an R script that simulates data in topological order. Each causal
+path gets a named coefficient, `b_<parent>_<child>`, and there are two
+ways to set them:
+
+- **Default coefficients.** Leave out `coefficients`, and every path
+  coefficient is 1. The true effect is then easy to work out by hand:
+  the total effect of `X` on `Y` is the number of directed paths from
+  `X` to `Y`. This is the quickest way to see how the DAG’s structure,
+  not the size of its effects, drives bias.
+- **User-supplied coefficients.** Pass a named list to `coefficients`,
+  e.g. `coefficients = list(b_X_Y = 0.5, "U -> X" = 2)`. Each name is
+  either a coefficient name from the script (`b_X_Y`) or the path itself
+  (`"X -> Y"`). Paths you leave out keep the default of 1, and a name
+  that is not a path in the DAG is an error. Use this to match the
+  effect sizes of a real study, to make a bias larger or smaller, or to
+  check that a method recovers effects other than 1.
+
+[`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md)
 simulates independent rows, so it draws a separate `U` and `Z` for every
-person.
+person. With default coefficients:
 
 ``` r
 
@@ -148,32 +166,88 @@ cat(dag_to_sim_script(mundlak_dag, n = 500, outcome_type = "continuous"))
 #> head(d)
 ```
 
-For grouped data, the same script is adapted by hand: `U` and `Z` are
-drawn once per group, then given to everyone in that group. As in the
-book’s simulation, there are 500 people in 30 groups. All path
-coefficients are 1, so the true effect of `X` on `Y` is 1.
+With user-supplied coefficients, here the book’s effect of `X` on `Y`
+(0.5):
 
 ``` r
 
-set.seed(1747)
-n_groups <- 30
-n        <- 500
+cat(dag_to_sim_script(mundlak_dag, n = 500, outcome_type = "continuous",
+                      coefficients = list(b_X_Y = 0.5)))
+#> # ==========================================================================
+#> # Synthetic Data Simulation from DAG
+#> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
+#> # ==========================================================================
+#> 
+#> set.seed(1747)
+#> n <- 500
+#> 
+#> # --- 1. Path Coefficients ---
+#> b_U_X <- 1.0
+#> b_U_Y <- 1.0
+#> b_X_Y <- 0.5
+#> b_Z_Y <- 1.0
+#> 
+#> # --- 2. Data Generation in Topological Order ---
+#> # Exogenous continuous variable: Z
+#> Z <- rnorm(n, mean = 0, sd = 1)
+#> 
+#> # Exogenous continuous variable: U
+#> U <- rnorm(n, mean = 0, sd = 1)
+#> 
+#> # Endogenous continuous variable: X
+#> X <- U * b_U_X + rnorm(n, 0, 1)
+#> 
+#> # Endogenous continuous variable: Y
+#> Y <- U * b_U_Y + X * b_X_Y + Z * b_Z_Y + rnorm(n, 0, 1)
+#> 
+#> # --- 3. Assemble Data Frame ---
+#> d <- data.frame(
+#>   Z = Z,
+#>   U = U,
+#>   X = X,
+#>   Y = Y
+#> )
+#> 
+#> # Preview simulated data
+#> head(d)
+```
 
-b_U_X <- 1.0
-b_U_Y <- 1.0
-b_Z_Y <- 1.0
-b_X_Y <- 1.0
+### Simulating grouped data
 
-G <- sample(seq_len(n_groups), n, replace = TRUE)  # group membership
-U <- rnorm(n_groups)                               # unobserved group trait
-Z <- rnorm(n_groups)                               # observed group trait
+For grouped data, the script is adapted by hand: `U` and `Z` are drawn
+once per group, then given to everyone in that group. As in the book’s
+simulation, there are 500 people in 30 groups. The function below uses
+the same coefficient names, and takes the same kind of named list:
+coefficients not listed are 1.
 
-d <- data.frame(G = G, Z = Z[G])
-d$X <- U[G] * b_U_X + rnorm(n)
-d$Y <- d$X * b_X_Y + U[G] * b_U_Y + d$Z * b_Z_Y + rnorm(n)
+``` r
 
-# The Mundlak term: the group mean of the exposure
-d$Xbar <- ave(d$X, d$G)
+simulate_groups <- function(coefficients = list(), n_groups = 30, n = 500,
+                            seed = 1747) {
+  b <- modifyList(list(b_U_X = 1, b_U_Y = 1, b_Z_Y = 1, b_X_Y = 1),
+                  coefficients)
+  set.seed(seed)
+  G <- sample(seq_len(n_groups), n, replace = TRUE)  # group membership
+  U <- rnorm(n_groups)                               # unobserved group trait
+  Z <- rnorm(n_groups)                               # observed group trait
+
+  d <- data.frame(G = G, Z = Z[G])
+  d$X <- U[G] * b$b_U_X + rnorm(n)
+  d$Y <- d$X * b$b_X_Y + U[G] * b$b_U_Y + d$Z * b$b_Z_Y + rnorm(n)
+
+  # The Mundlak term: the group mean of the exposure
+  d$Xbar <- ave(d$X, d$G)
+  d
+}
+```
+
+### Default coefficients
+
+All path coefficients are 1, so the true effect of `X` on `Y` is 1.
+
+``` r
+
+d <- simulate_groups()
 head(d)
 #>    G             Z          X           Y       Xbar
 #> 1  7  0.4175366968 -2.1401971 -1.64521999 -1.1577199
@@ -183,6 +257,24 @@ head(d)
 #> 5 26 -1.0517696470 -0.2837135 -1.71473954 -1.2906877
 #> 6  1  0.0005265747 -3.1576361 -3.77340565 -1.8702791
 ```
+
+### User-supplied coefficients
+
+With the book’s effect of `X` on `Y` (0.5) and a stronger effect of the
+group confounder on the exposure (`U -> X` = 2), the naive estimate is
+still biased, and the Mundlak estimate recovers the true effect of 0.5.
+
+``` r
+
+d_custom <- simulate_groups(list(b_X_Y = 0.5, b_U_X = 2))
+c(naive   = coef(lm(Y ~ X + Z, data = d_custom))[["X"]],
+  mundlak = coef(lm(Y ~ X + Xbar + Z, data = d_custom))[["X"]])
+#>     naive   mundlak 
+#> 0.9258481 0.5441315
+```
+
+The rest of this vignette uses `d`, the data simulated with the default
+coefficients.
 
 ## 5. Frequentist estimation
 

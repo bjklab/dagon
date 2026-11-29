@@ -25,7 +25,7 @@ stats::plogis() as the inverse link."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -80,7 +80,8 @@ noise, and binary variables are drawn with <code><a href="https://rdrr.io/r/stat
 <span>  n <span class="op">=</span> <span class="fl">10000</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">1747</span>,</span>
 <span>  binary_nodes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>,</span>
-<span>  outcome_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"both"</span>, <span class="st">"continuous"</span>, <span class="st">"binary"</span><span class="op">)</span></span>
+<span>  outcome_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"both"</span>, <span class="st">"continuous"</span>, <span class="st">"binary"</span><span class="op">)</span>,</span>
+<span>  coefficients <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -110,6 +111,15 @@ dagitty syntax.</p></dd>
 how designated outcomes are simulated. With <code>"both"</code>, each outcome <code>Y</code> is
 written twice: as <code>Y_cont</code> (continuous) and <code>Y_bin</code> (binary); if <code>Y</code> has
 descendants in the DAG, they are simulated from <code>Y_cont</code>.</p></dd>
+
+
+<dt id="arg-coefficients">coefficients<a class="anchor" aria-label="anchor" href="#arg-coefficients"></a></dt>
+<dd><p>Optional named list (or named numeric vector) of path
+coefficients. Each name is either the coefficient's name in the script,
+<code>b_&lt;parent&gt;_&lt;child&gt;</code> (e.g. <code>b_X_Y</code>), or the path itself,
+<code>"&lt;parent&gt; -&gt; &lt;child&gt;"</code> (e.g. <code>"X -&gt; Y"</code>); each value is a single finite
+number. Paths not listed keep the default coefficient of 1. A name that
+does not match a directed path in the DAG is an error.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -424,6 +434,47 @@ Companion R package 'rethinking': <a href="https://github.com/rmcelreath/rethink
 <span class="r-out co"><span class="r-pr">#&gt;</span>   X = X,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Y = Y,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   M = M</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> )</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Preview simulated data</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> head(d)</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Set path coefficients with a named list; unlisted paths stay at 1.</span></span></span>
+<span class="r-in"><span><span class="co"># Names can be coefficient names (b_X_M) or paths ("M -&gt; Y").</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu">dag_to_sim_script</span><span class="op">(</span><span class="va">mediator_dag</span>, n <span class="op">=</span> <span class="fl">1000</span>,</span></span>
+<span class="r-in"><span>                      coefficients <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b_X_M <span class="op">=</span> <span class="fl">0.5</span>, <span class="st">"M -&gt; Y"</span> <span class="op">=</span> <span class="fl">2</span>,</span></span>
+<span class="r-in"><span>                                          b_X_Y <span class="op">=</span> <span class="op">-</span><span class="fl">0.25</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # ==========================================================================</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Synthetic Data Simulation from DAG</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Conventions from 'The Data Analyst's Guide to Cause and Effect'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # ==========================================================================</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> set.seed(1747)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> n &lt;- 1000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # --- 1. Path Coefficients ---</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> b_X_M &lt;- 0.5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> b_M_Y &lt;- 2.0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> b_X_Y &lt;- -0.25</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # --- 2. Data Generation in Topological Order ---</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Exogenous continuous variable: X</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> X &lt;- rnorm(n, mean = 0, sd = 1)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Endogenous continuous variable: M</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> M &lt;- X * b_X_M + rnorm(n, 0, 1)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Outcome: Y (Continuous formulation)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Y_cont &lt;- M * b_M_Y + X * b_X_Y + rnorm(n, 0, 1)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Outcome: Y (Binary formulation using plogis)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Y_bin  &lt;- rbinom(n, size = 1, prob = plogis(0.5 + M * b_M_Y + X * b_X_Y))</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # --- 3. Assemble Data Frame ---</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> d &lt;- data.frame(</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   X = X,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   M = M,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Y_cont = Y_cont,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Y_bin = Y_bin</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> )</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # Preview simulated data</span>

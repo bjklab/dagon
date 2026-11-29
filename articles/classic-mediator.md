@@ -89,9 +89,27 @@ dag_paths_table(mediator_dag, adjustment_set = "M")
 ## 4. Simulate data
 
 [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md)
-writes an R script that simulates data in topological order. Every path
-coefficient is 1, so the true total effect of `X` on `Y` is 2 (1
-directly plus 1 × 1 through `M`), and the true direct effect is 1.
+writes an R script that simulates data in topological order. Each causal
+path gets a named coefficient, `b_<parent>_<child>`, and there are two
+ways to set them:
+
+- **Default coefficients.** Leave out `coefficients`, and every path
+  coefficient is 1. The true effect is then easy to work out by hand:
+  the total effect of `X` on `Y` is the number of directed paths from
+  `X` to `Y`. This is the quickest way to see how the DAG’s structure,
+  not the size of its effects, drives bias.
+- **User-supplied coefficients.** Pass a named list to `coefficients`,
+  e.g. `coefficients = list(b_X_Y = 0.5, "X -> M" = 2)`. Each name is
+  either a coefficient name from the script (`b_X_Y`) or the path itself
+  (`"X -> Y"`). Paths you leave out keep the default of 1, and a name
+  that is not a path in the DAG is an error. Use this to match the
+  effect sizes of a real study, to make a bias larger or smaller, or to
+  check that a method recovers effects other than 1.
+
+### Default coefficients
+
+Every path coefficient is 1, so the true total effect of `X` on `Y` is 2
+(1 directly plus 1 × 1 through `M`), and the true direct effect is 1.
 
 ``` r
 
@@ -139,6 +157,85 @@ eval(parse(text = sim_code))
 #> 5 0 -1.6291289 -2.2936535
 #> 6 0  0.6286274 -0.0816561
 ```
+
+### User-supplied coefficients
+
+Here the path from `X` to `M` is weaker (0.5), the path from `M` to `Y`
+is stronger (2), and the direct effect is 0.5. The true total effect is
+0.5 + 0.5 × 2 = 1.5, and the true direct effect is 0.5.
+
+``` r
+
+my_coefficients <- list(b_X_M = 0.5, b_M_Y = 2, b_X_Y = 0.5)
+custom_code <- dag_to_sim_script(mediator_dag, n = 10000, seed = 1747,
+                                 binary_nodes = "X", outcome_type = "continuous",
+                                 coefficients = my_coefficients)
+cat(custom_code)
+#> # ==========================================================================
+#> # Synthetic Data Simulation from DAG
+#> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
+#> # ==========================================================================
+#> 
+#> set.seed(1747)
+#> n <- 1e+04
+#> 
+#> # --- 1. Path Coefficients ---
+#> b_X_M <- 0.5
+#> b_M_Y <- 2.0
+#> b_X_Y <- 0.5
+#> 
+#> # --- 2. Data Generation in Topological Order ---
+#> # Exogenous binary variable: X
+#> X <- rbinom(n, size = 1, prob = 0.5)
+#> 
+#> # Endogenous continuous variable: M
+#> M <- X * b_X_M + rnorm(n, 0, 1)
+#> 
+#> # Endogenous continuous variable: Y
+#> Y <- M * b_M_Y + X * b_X_Y + rnorm(n, 0, 1)
+#> 
+#> # --- 3. Assemble Data Frame ---
+#> d <- data.frame(
+#>   X = X,
+#>   M = M,
+#>   Y = Y
+#> )
+#> 
+#> # Preview simulated data
+#> head(d)
+```
+
+The script is run in its own environment, so its data frame does not
+replace `d` from the default simulation. It uses a larger sample
+(`n = 10000`) so the estimates sit close to the true values.
+G-computation recovers the new true effect.
+
+``` r
+
+# True total effect: direct path plus the path through M
+with(my_coefficients, b_X_Y + b_X_M * b_M_Y)
+#> [1] 1.5
+
+custom_env <- new.env()
+eval(parse(text = custom_code), envir = custom_env)
+#>   X           M          Y
+#> 1 1  0.69873641  4.0423124
+#> 2 1  0.05976643  1.5734667
+#> 3 1  0.24309204 -0.1214637
+#> 4 0 -0.32166627 -1.0482312
+#> 5 0 -1.90219789 -3.7188022
+#> 6 0  0.26934089 -0.9560761
+eval(parse(text = emit_gcomputation_script(mediator_dag, include_bootstrap = FALSE)),
+     envir = custom_env)
+#> Estimated Marginal ATE (G-computation): 1.541327
+
+# Adjusting for M gives the direct effect (true value: 0.5)
+coef(lm(Y ~ X + M, data = custom_env$d))[["X"]]
+#> [1] 0.4917233
+```
+
+The rest of this vignette uses `d`, the data simulated with the default
+coefficients.
 
 ## 5. Frequentist estimation
 
@@ -193,7 +290,7 @@ eval(parse(text = gcomp_code))
 #> 
 #> Intervals : 
 #> Level      Normal        
-#> 95%   ( 1.994,  2.238 )  
+#> 95%   ( 1.990,  2.239 )  
 #> Calculations and Intervals on Original Scale
 ```
 
@@ -216,7 +313,7 @@ eval(parse(text = emit_ipw_script(mediator_dag, n_bootstrap = 200)))
 #> 
 #> Intervals : 
 #> Level      Normal        
-#> 95%   ( 1.985,  2.246 )  
+#> 95%   ( 1.982,  2.244 )  
 #> Calculations and Intervals on Original Scale
 ```
 

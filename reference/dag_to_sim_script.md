@@ -21,7 +21,8 @@ dag_to_sim_script(
   n = 10000,
   seed = 1747,
   binary_nodes = character(0),
-  outcome_type = c("both", "continuous", "binary")
+  outcome_type = c("both", "continuous", "binary"),
+  coefficients = NULL
 )
 ```
 
@@ -50,6 +51,15 @@ dag_to_sim_script(
   designated outcomes are simulated. With `"both"`, each outcome `Y` is
   written twice: as `Y_cont` (continuous) and `Y_bin` (binary); if `Y`
   has descendants in the DAG, they are simulated from `Y_cont`.
+
+- coefficients:
+
+  Optional named list (or named numeric vector) of path coefficients.
+  Each name is either the coefficient's name in the script,
+  `b_<parent>_<child>` (e.g. `b_X_Y`), or the path itself,
+  `"<parent> -> <child>"` (e.g. `"X -> Y"`); each value is a single
+  finite number. Paths not listed keep the default coefficient of 1. A
+  name that does not match a directed path in the DAG is an error.
 
 ## Value
 
@@ -366,6 +376,47 @@ cat(dag_to_sim_script(m_bias_dag, n = 1000, outcome_type = "continuous"))
 #>   X = X,
 #>   Y = Y,
 #>   M = M
+#> )
+#> 
+#> # Preview simulated data
+#> head(d)
+
+# Set path coefficients with a named list; unlisted paths stay at 1.
+# Names can be coefficient names (b_X_M) or paths ("M -> Y").
+cat(dag_to_sim_script(mediator_dag, n = 1000,
+                      coefficients = list(b_X_M = 0.5, "M -> Y" = 2,
+                                          b_X_Y = -0.25)))
+#> # ==========================================================================
+#> # Synthetic Data Simulation from DAG
+#> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
+#> # ==========================================================================
+#> 
+#> set.seed(1747)
+#> n <- 1000
+#> 
+#> # --- 1. Path Coefficients ---
+#> b_X_M <- 0.5
+#> b_M_Y <- 2.0
+#> b_X_Y <- -0.25
+#> 
+#> # --- 2. Data Generation in Topological Order ---
+#> # Exogenous continuous variable: X
+#> X <- rnorm(n, mean = 0, sd = 1)
+#> 
+#> # Endogenous continuous variable: M
+#> M <- X * b_X_M + rnorm(n, 0, 1)
+#> 
+#> # Outcome: Y (Continuous formulation)
+#> Y_cont <- M * b_M_Y + X * b_X_Y + rnorm(n, 0, 1)
+#> # Outcome: Y (Binary formulation using plogis)
+#> Y_bin  <- rbinom(n, size = 1, prob = plogis(0.5 + M * b_M_Y + X * b_X_Y))
+#> 
+#> # --- 3. Assemble Data Frame ---
+#> d <- data.frame(
+#>   X = X,
+#>   M = M,
+#>   Y_cont = Y_cont,
+#>   Y_bin = Y_bin
 #> )
 #> 
 #> # Preview simulated data

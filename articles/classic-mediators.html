@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -2020,9 +2020,34 @@ alone leaves two causal paths open. Adjusting for both leaves only
 <div class="section level2">
 <h2 id="simulate-data">4. Simulate data<a class="anchor" aria-label="anchor" href="#simulate-data"></a>
 </h2>
-<p>Each path gets its own named coefficient in the simulation script
-(<code>b_X_M1</code>, <code>b_M1_Y</code>, …). All are 1, so the true
-total effect of <code>X</code> on <code>Y</code> is 3.</p>
+<p><code><a href="../reference/dag_to_sim_script.html">dag_to_sim_script()</a></code> writes an R script that simulates
+data in topological order. Each causal path gets a named coefficient,
+<code>b_&lt;parent&gt;_&lt;child&gt;</code>, and there are two ways to
+set them:</p>
+<ul>
+<li>
+<strong>Default coefficients.</strong> Leave out
+<code>coefficients</code>, and every path coefficient is 1. The true
+effect is then easy to work out by hand: the total effect of
+<code>X</code> on <code>Y</code> is the number of directed paths from
+<code>X</code> to <code>Y</code>. This is the quickest way to see how
+the DAG’s structure, not the size of its effects, drives bias.</li>
+<li>
+<strong>User-supplied coefficients.</strong> Pass a named list to
+<code>coefficients</code>, e.g.
+<code>coefficients = list(b_X_Y = 0.5, "X -&gt; M1" = 2)</code>. Each
+name is either a coefficient name from the script (<code>b_X_Y</code>)
+or the path itself (<code>"X -&gt; Y"</code>). Paths you leave out keep
+the default of 1, and a name that is not a path in the DAG is an error.
+Use this to match the effect sizes of a real study, to make a bias
+larger or smaller, or to check that a method recovers effects other than
+1.</li>
+</ul>
+<div class="section level3">
+<h3 id="default-coefficients">Default coefficients<a class="anchor" aria-label="anchor" href="#default-coefficients"></a>
+</h3>
+<p>All path coefficients are 1, so the true total effect of
+<code>X</code> on <code>Y</code> is 3.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sim_code</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/dag_to_sim_script.html">dag_to_sim_script</a></span><span class="op">(</span><span class="va">mediators_dag</span>, n <span class="op">=</span> <span class="fl">2000</span>, seed <span class="op">=</span> <span class="fl">1747</span>,</span>
 <span>                              binary_nodes <span class="op">=</span> <span class="st">"X"</span>, outcome_type <span class="op">=</span> <span class="st">"continuous"</span><span class="op">)</span></span>
@@ -2074,6 +2099,88 @@ total effect of <code>X</code> on <code>Y</code> is 3.</p>
 <span><span class="co">#&gt; 5 0 -1.6291289 -0.66452457 -4.1958513</span></span>
 <span><span class="co">#&gt; 6 0  0.6286274 -0.71028349  0.1876848</span></span></code></pre></div>
 </div>
+<div class="section level3">
+<h3 id="user-supplied-coefficients">User-supplied coefficients<a class="anchor" aria-label="anchor" href="#user-supplied-coefficients"></a>
+</h3>
+<p>Here the two indirect paths have opposite signs:
+<code>X -&gt; M1 -&gt; Y</code> adds 2 × 0.5 = 1, and
+<code>X -&gt; M2 -&gt; Y</code> adds −1 × 1 = −1. They cancel, so the
+true total effect is just the direct effect, 0.25.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">my_coefficients</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b_X_M1 <span class="op">=</span> <span class="fl">2</span>, b_M1_Y <span class="op">=</span> <span class="fl">0.5</span>, b_X_M2 <span class="op">=</span> <span class="op">-</span><span class="fl">1</span>, b_M2_Y <span class="op">=</span> <span class="fl">1</span>, b_X_Y <span class="op">=</span> <span class="fl">0.25</span><span class="op">)</span></span>
+<span><span class="va">custom_code</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/dag_to_sim_script.html">dag_to_sim_script</a></span><span class="op">(</span><span class="va">mediators_dag</span>, n <span class="op">=</span> <span class="fl">10000</span>, seed <span class="op">=</span> <span class="fl">1747</span>,</span>
+<span>                                 binary_nodes <span class="op">=</span> <span class="st">"X"</span>, outcome_type <span class="op">=</span> <span class="st">"continuous"</span>,</span>
+<span>                                 coefficients <span class="op">=</span> <span class="va">my_coefficients</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">custom_code</span><span class="op">)</span></span>
+<span><span class="co">#&gt; # ==========================================================================</span></span>
+<span><span class="co">#&gt; # Synthetic Data Simulation from DAG</span></span>
+<span><span class="co">#&gt; # Conventions from 'The Data Analyst's Guide to Cause and Effect'</span></span>
+<span><span class="co">#&gt; # ==========================================================================</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; set.seed(1747)</span></span>
+<span><span class="co">#&gt; n &lt;- 1e+04</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; # --- 1. Path Coefficients ---</span></span>
+<span><span class="co">#&gt; b_X_M2 &lt;- -1.0</span></span>
+<span><span class="co">#&gt; b_X_M1 &lt;- 2.0</span></span>
+<span><span class="co">#&gt; b_M1_Y &lt;- 0.5</span></span>
+<span><span class="co">#&gt; b_M2_Y &lt;- 1.0</span></span>
+<span><span class="co">#&gt; b_X_Y &lt;- 0.25</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; # --- 2. Data Generation in Topological Order ---</span></span>
+<span><span class="co">#&gt; # Exogenous binary variable: X</span></span>
+<span><span class="co">#&gt; X &lt;- rbinom(n, size = 1, prob = 0.5)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; # Endogenous continuous variable: M2</span></span>
+<span><span class="co">#&gt; M2 &lt;- X * b_X_M2 + rnorm(n, 0, 1)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; # Endogenous continuous variable: M1</span></span>
+<span><span class="co">#&gt; M1 &lt;- X * b_X_M1 + rnorm(n, 0, 1)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; # Endogenous continuous variable: Y</span></span>
+<span><span class="co">#&gt; Y &lt;- M1 * b_M1_Y + M2 * b_M2_Y + X * b_X_Y + rnorm(n, 0, 1)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; # --- 3. Assemble Data Frame ---</span></span>
+<span><span class="co">#&gt; d &lt;- data.frame(</span></span>
+<span><span class="co">#&gt;   X = X,</span></span>
+<span><span class="co">#&gt;   M2 = M2,</span></span>
+<span><span class="co">#&gt;   M1 = M1,</span></span>
+<span><span class="co">#&gt;   Y = Y</span></span>
+<span><span class="co">#&gt; )</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; # Preview simulated data</span></span>
+<span><span class="co">#&gt; head(d)</span></span></code></pre></div>
+<p>The script is run in its own environment, so its data frame does not
+replace <code>d</code> from the default simulation. It uses a larger
+sample (<code>n = 10000</code>) so the estimates sit close to the true
+values. G-computation recovers the new true effect.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># True total effect: the sum over the three causal paths</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/with.html" class="external-link">with</a></span><span class="op">(</span><span class="va">my_coefficients</span>, <span class="va">b_X_Y</span> <span class="op">+</span> <span class="va">b_X_M1</span> <span class="op">*</span> <span class="va">b_M1_Y</span> <span class="op">+</span> <span class="va">b_X_M2</span> <span class="op">*</span> <span class="va">b_M2_Y</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 0.25</span></span>
+<span></span>
+<span><span class="va">custom_env</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/environment.html" class="external-link">new.env</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/eval.html" class="external-link">eval</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/parse.html" class="external-link">parse</a></span><span class="op">(</span>text <span class="op">=</span> <span class="va">custom_code</span><span class="op">)</span>, envir <span class="op">=</span> <span class="va">custom_env</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   X         M2          M1          Y</span></span>
+<span><span class="co">#&gt; 1 1 -0.8012636  4.14483956  0.3460899</span></span>
+<span><span class="co">#&gt; 2 1 -1.4402336  2.95393387  1.4429646</span></span>
+<span><span class="co">#&gt; 3 1 -1.2569080  0.89235226 -0.4460236</span></span>
+<span><span class="co">#&gt; 4 0 -0.3216663 -0.40489861 -0.7635586</span></span>
+<span><span class="co">#&gt; 5 0 -1.9021979  0.08559362 -2.2439743</span></span>
+<span><span class="co">#&gt; 6 0  0.2693409 -1.49475791 -1.4446985</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/eval.html" class="external-link">eval</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/parse.html" class="external-link">parse</a></span><span class="op">(</span>text <span class="op">=</span> <span class="fu"><a href="../reference/emit_gcomputation_script.html">emit_gcomputation_script</a></span><span class="op">(</span><span class="va">mediators_dag</span>, include_bootstrap <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>     envir <span class="op">=</span> <span class="va">custom_env</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Estimated Marginal ATE (G-computation): 0.2838222</span></span>
+<span></span>
+<span><span class="co"># Adjusting for M1 alone removes only the positive indirect path</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">Y</span> <span class="op">~</span> <span class="va">X</span> <span class="op">+</span> <span class="va">M1</span>, data <span class="op">=</span> <span class="va">custom_env</span><span class="op">$</span><span class="va">d</span><span class="op">)</span><span class="op">)</span><span class="op">[[</span><span class="st">"X"</span><span class="op">]</span><span class="op">]</span></span>
+<span><span class="co">#&gt; [1] -0.7411688</span></span></code></pre></div>
+<p>Adjusting for <code>M1</code> alone gives about 0.25 − 1 = −0.75:
+dropping one indirect path can even flip the sign of the estimate. The
+rest of this vignette uses <code>d</code>, the data simulated with the
+default coefficients.</p>
+</div>
+</div>
 <div class="section level2">
 <h2 id="frequentist-estimation">5. Frequentist estimation<a class="anchor" aria-label="anchor" href="#frequentist-estimation"></a>
 </h2>
@@ -2084,7 +2191,7 @@ total effect of <code>X</code> on <code>Y</code> is 3.</p>
 minimal adjustment set, predicts each person’s outcome with
 <code>X</code> set to 1 and to 0, and averages the difference. It adds a
 bootstrapped confidence interval.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gcomp_code</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/emit_gcomputation_script.html">emit_gcomputation_script</a></span><span class="op">(</span><span class="va">mediators_dag</span>, n_bootstrap <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">gcomp_code</span><span class="op">)</span></span>
 <span><span class="co">#&gt; # ==========================================================================</span></span>
@@ -2127,7 +2234,7 @@ bootstrapped confidence interval.</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Intervals : </span></span>
 <span><span class="co">#&gt; Level      Normal        </span></span>
-<span><span class="co">#&gt; 95%   ( 2.904,  3.212 )  </span></span>
+<span><span class="co">#&gt; 95%   ( 2.906,  3.212 )  </span></span>
 <span><span class="co">#&gt; Calculations and Intervals on Original Scale</span></span></code></pre></div>
 </div>
 <div class="section level3">
@@ -2137,7 +2244,7 @@ bootstrapped confidence interval.</p>
 probability of the exposure they received, given the confounders. There
 are none here, so the weights are all 1 and the estimate is the
 difference in means.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/eval.html" class="external-link">eval</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/parse.html" class="external-link">parse</a></span><span class="op">(</span>text <span class="op">=</span> <span class="fu"><a href="../reference/emit_ipw_script.html">emit_ipw_script</a></span><span class="op">(</span><span class="va">mediators_dag</span>, n_bootstrap <span class="op">=</span> <span class="fl">200</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Estimated average treatment effect (IPW): 3.059531 </span></span>
 <span><span class="co">#&gt; BOOTSTRAP CONFIDENCE INTERVAL CALCULATIONS</span></span>
@@ -2148,7 +2255,7 @@ difference in means.</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Intervals : </span></span>
 <span><span class="co">#&gt; Level      Normal        </span></span>
-<span><span class="co">#&gt; 95%   ( 2.901,  3.220 )  </span></span>
+<span><span class="co">#&gt; 95%   ( 2.896,  3.215 )  </span></span>
 <span><span class="co">#&gt; Calculations and Intervals on Original Scale</span></span></code></pre></div>
 </div>
 <div class="section level3">
@@ -2156,7 +2263,7 @@ difference in means.</p>
 </h3>
 <p>Each mediator added to the regression removes its path from the
 estimate.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="st">"Y ~ X"</span>           <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">Y</span> <span class="op">~</span> <span class="va">X</span>, data <span class="op">=</span> <span class="va">d</span><span class="op">)</span>,</span>
 <span>  <span class="st">"Y ~ X + M1"</span>      <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">Y</span> <span class="op">~</span> <span class="va">X</span> <span class="op">+</span> <span class="va">M1</span>, data <span class="op">=</span> <span class="va">d</span><span class="op">)</span>,</span>
@@ -2177,7 +2284,7 @@ informative <code>normal(0, 2)</code> prior on the regression
 coefficients. Each fit is saved in <code>vignettes/brms-fits/</code> and
 reloaded when the vignette is rebuilt, so Stan only runs again if the
 data, formula, prior or Stan code change.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_brm</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">formula</span>, <span class="va">data</span>, <span class="va">name</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="st">"brms-fits"</span>, showWarnings <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span>  <span class="fu">brms</span><span class="fu">::</span><span class="fu"><a href="https://paulbuerkner.com/brms/reference/brm.html" class="external-link">brm</a></span><span class="op">(</span><span class="va">formula</span>, data <span class="op">=</span> <span class="va">data</span>,</span>
@@ -2188,7 +2295,7 @@ data, formula, prior or Stan code change.</p>
 <span>            <span class="co"># builds; refit only if the data, formula, prior or Stan code change</span></span>
 <span>            file <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="st">"brms-fits"</span>, <span class="va">name</span><span class="op">)</span>, file_refit <span class="op">=</span> <span class="st">"on_change"</span><span class="op">)</span></span>
 <span><span class="op">}</span></span></code></pre></div>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bfit_total</span> <span class="op">&lt;-</span> <span class="fu">fit_brm</span><span class="op">(</span><span class="va">Y</span> <span class="op">~</span> <span class="va">X</span>, <span class="va">d</span>, <span class="st">"mediators-total"</span><span class="op">)</span></span>
 <span><span class="va">bfit_m1</span>    <span class="op">&lt;-</span> <span class="fu">fit_brm</span><span class="op">(</span><span class="va">Y</span> <span class="op">~</span> <span class="va">X</span> <span class="op">+</span> <span class="va">M1</span>, <span class="va">d</span>, <span class="st">"mediators-m1"</span><span class="op">)</span></span>
 <span><span class="va">bfit_both</span>  <span class="op">&lt;-</span> <span class="fu">fit_brm</span><span class="op">(</span><span class="va">Y</span> <span class="op">~</span> <span class="va">X</span> <span class="op">+</span> <span class="va">M1</span> <span class="op">+</span> <span class="va">M2</span>, <span class="va">d</span>, <span class="st">"mediators-both"</span><span class="op">)</span></span>
@@ -2206,7 +2313,7 @@ data, formula, prior or Stan code change.</p>
 version, once for each posterior draw: it predicts every outcome with
 <code>X</code> set to 1 and to 0 and averages the difference. This gives
 a posterior distribution of the average treatment effect.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">posterior_ate</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">fit</span>, <span class="va">data</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">ey1</span> <span class="op">&lt;-</span> <span class="fu">brms</span><span class="fu">::</span><span class="fu"><a href="https://mc-stan.org/rstantools/reference/posterior_epred.html" class="external-link">posterior_epred</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/transform.html" class="external-link">transform</a></span><span class="op">(</span><span class="va">data</span>, X <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span>  <span class="va">ey0</span> <span class="op">&lt;-</span> <span class="fu">brms</span><span class="fu">::</span><span class="fu"><a href="https://mc-stan.org/rstantools/reference/posterior_epred.html" class="external-link">posterior_epred</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/transform.html" class="external-link">transform</a></span><span class="op">(</span><span class="va">data</span>, X <span class="op">=</span> <span class="fl">0</span><span class="op">)</span><span class="op">)</span></span>
@@ -2224,7 +2331,7 @@ a posterior distribution of the average treatment effect.</p>
 <span><span class="co">#&gt; 1           Y ~ X     2.90    3.05      3.21</span></span>
 <span><span class="co">#&gt; 2      Y ~ X + M1     1.72    1.86      2.01</span></span>
 <span><span class="co">#&gt; 3 Y ~ X + M1 + M2     0.78    0.89      0.99</span></span></code></pre></div>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">ate_draws</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">ate</span>, fill <span class="op">=</span> <span class="va">model</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_density.html" class="external-link">geom_density</a></span><span class="op">(</span>alpha <span class="op">=</span> <span class="fl">0.6</span>, colour <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_vline</a></span><span class="op">(</span>xintercept <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span><span class="op">)</span>, linetype <span class="op">=</span> <span class="st">"dashed"</span><span class="op">)</span> <span class="op">+</span></span>

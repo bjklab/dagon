@@ -104,9 +104,28 @@ dag_paths_table(mediators_dag, adjustment_set = c("M1", "M2"))
 
 ## 4. Simulate data
 
-Each path gets its own named coefficient in the simulation script
-(`b_X_M1`, `b_M1_Y`, …). All are 1, so the true total effect of `X` on
-`Y` is 3.
+[`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md)
+writes an R script that simulates data in topological order. Each causal
+path gets a named coefficient, `b_<parent>_<child>`, and there are two
+ways to set them:
+
+- **Default coefficients.** Leave out `coefficients`, and every path
+  coefficient is 1. The true effect is then easy to work out by hand:
+  the total effect of `X` on `Y` is the number of directed paths from
+  `X` to `Y`. This is the quickest way to see how the DAG’s structure,
+  not the size of its effects, drives bias.
+- **User-supplied coefficients.** Pass a named list to `coefficients`,
+  e.g. `coefficients = list(b_X_Y = 0.5, "X -> M1" = 2)`. Each name is
+  either a coefficient name from the script (`b_X_Y`) or the path itself
+  (`"X -> Y"`). Paths you leave out keep the default of 1, and a name
+  that is not a path in the DAG is an error. Use this to match the
+  effect sizes of a real study, to make a bias larger or smaller, or to
+  check that a method recovers effects other than 1.
+
+### Default coefficients
+
+All path coefficients are 1, so the true total effect of `X` on `Y` is
+3.
 
 ``` r
 
@@ -161,6 +180,92 @@ eval(parse(text = sim_code))
 #> 6 0  0.6286274 -0.71028349  0.1876848
 ```
 
+### User-supplied coefficients
+
+Here the two indirect paths have opposite signs: `X -> M1 -> Y` adds 2 ×
+0.5 = 1, and `X -> M2 -> Y` adds −1 × 1 = −1. They cancel, so the true
+total effect is just the direct effect, 0.25.
+
+``` r
+
+my_coefficients <- list(b_X_M1 = 2, b_M1_Y = 0.5, b_X_M2 = -1, b_M2_Y = 1, b_X_Y = 0.25)
+custom_code <- dag_to_sim_script(mediators_dag, n = 10000, seed = 1747,
+                                 binary_nodes = "X", outcome_type = "continuous",
+                                 coefficients = my_coefficients)
+cat(custom_code)
+#> # ==========================================================================
+#> # Synthetic Data Simulation from DAG
+#> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
+#> # ==========================================================================
+#> 
+#> set.seed(1747)
+#> n <- 1e+04
+#> 
+#> # --- 1. Path Coefficients ---
+#> b_X_M2 <- -1.0
+#> b_X_M1 <- 2.0
+#> b_M1_Y <- 0.5
+#> b_M2_Y <- 1.0
+#> b_X_Y <- 0.25
+#> 
+#> # --- 2. Data Generation in Topological Order ---
+#> # Exogenous binary variable: X
+#> X <- rbinom(n, size = 1, prob = 0.5)
+#> 
+#> # Endogenous continuous variable: M2
+#> M2 <- X * b_X_M2 + rnorm(n, 0, 1)
+#> 
+#> # Endogenous continuous variable: M1
+#> M1 <- X * b_X_M1 + rnorm(n, 0, 1)
+#> 
+#> # Endogenous continuous variable: Y
+#> Y <- M1 * b_M1_Y + M2 * b_M2_Y + X * b_X_Y + rnorm(n, 0, 1)
+#> 
+#> # --- 3. Assemble Data Frame ---
+#> d <- data.frame(
+#>   X = X,
+#>   M2 = M2,
+#>   M1 = M1,
+#>   Y = Y
+#> )
+#> 
+#> # Preview simulated data
+#> head(d)
+```
+
+The script is run in its own environment, so its data frame does not
+replace `d` from the default simulation. It uses a larger sample
+(`n = 10000`) so the estimates sit close to the true values.
+G-computation recovers the new true effect.
+
+``` r
+
+# True total effect: the sum over the three causal paths
+with(my_coefficients, b_X_Y + b_X_M1 * b_M1_Y + b_X_M2 * b_M2_Y)
+#> [1] 0.25
+
+custom_env <- new.env()
+eval(parse(text = custom_code), envir = custom_env)
+#>   X         M2          M1          Y
+#> 1 1 -0.8012636  4.14483956  0.3460899
+#> 2 1 -1.4402336  2.95393387  1.4429646
+#> 3 1 -1.2569080  0.89235226 -0.4460236
+#> 4 0 -0.3216663 -0.40489861 -0.7635586
+#> 5 0 -1.9021979  0.08559362 -2.2439743
+#> 6 0  0.2693409 -1.49475791 -1.4446985
+eval(parse(text = emit_gcomputation_script(mediators_dag, include_bootstrap = FALSE)),
+     envir = custom_env)
+#> Estimated Marginal ATE (G-computation): 0.2838222
+
+# Adjusting for M1 alone removes only the positive indirect path
+coef(lm(Y ~ X + M1, data = custom_env$d))[["X"]]
+#> [1] -0.7411688
+```
+
+Adjusting for `M1` alone gives about 0.25 − 1 = −0.75: dropping one
+indirect path can even flip the sign of the estimate. The rest of this
+vignette uses `d`, the data simulated with the default coefficients.
+
 ## 5. Frequentist estimation
 
 ### G-computation
@@ -214,7 +319,7 @@ eval(parse(text = gcomp_code))
 #> 
 #> Intervals : 
 #> Level      Normal        
-#> 95%   ( 2.904,  3.212 )  
+#> 95%   ( 2.906,  3.212 )  
 #> Calculations and Intervals on Original Scale
 ```
 
@@ -237,7 +342,7 @@ eval(parse(text = emit_ipw_script(mediators_dag, n_bootstrap = 200)))
 #> 
 #> Intervals : 
 #> Level      Normal        
-#> 95%   ( 2.901,  3.220 )  
+#> 95%   ( 2.896,  3.215 )  
 #> Calculations and Intervals on Original Scale
 ```
 

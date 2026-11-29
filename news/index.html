@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,18 @@
       <small>Source: <a href="https://github.com/bjklab/dagon/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.1.2" id="dagon-012">dagon 0.1.2<a class="anchor" aria-label="anchor" href="#dagon-012"></a></h2>
+<div class="section level3">
+<h3 id="new-features-0-1-2">New features<a class="anchor" aria-label="anchor" href="#new-features-0-1-2"></a></h3>
+<ul><li>
+<code><a href="../reference/dag_to_sim_script.html">dag_to_sim_script()</a></code> has a new <code>coefficients</code> argument for setting path coefficients with a named list (or named numeric vector), e.g. <code>coefficients = list(b_X_Y = 0.5, "Z -&gt; Y" = 2)</code>. Names can be the coefficient names used in the script (<code>b_&lt;parent&gt;_&lt;child&gt;</code>) or the paths themselves (<code>"&lt;parent&gt; -&gt; &lt;child&gt;"</code>). Paths not listed keep the default coefficient of 1, and a name that does not match a path in the DAG is an error.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="documentation-0-1-2">Documentation<a class="anchor" aria-label="anchor" href="#documentation-0-1-2"></a></h3>
+<ul><li>Each vignette explains the two ways to set path coefficients, and simulates data with both: the default coefficients of 1, which the rest of the vignette analyzes, and user-supplied coefficients, whose true effects are recovered by G-computation.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.1" id="dagon-011">dagon 0.1.1<a class="anchor" aria-label="anchor" href="#dagon-011"></a></h2>
 <div class="section level3">

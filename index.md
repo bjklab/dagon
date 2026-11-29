@@ -19,10 +19,10 @@ It includes:
   background
 - [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md),
   which writes an executable R script that simulates synthetic data from
-  a DAG in topological order, with named path coefficients, Gaussian
-  noise for continuous variables, and
-  [`plogis()`](https://rdrr.io/r/stats/Logistic.html) for binary
-  variables
+  a DAG in topological order, with named path coefficients (1 by
+  default, or set with a named list), Gaussian noise for continuous
+  variables, and [`plogis()`](https://rdrr.io/r/stats/Logistic.html) for
+  binary variables
 - [`emit_gcomputation_script()`](https://bjklab.github.io/dagon/reference/emit_gcomputation_script.md),
   which writes an executable R script that estimates the average
   treatment effect of an exposure on an outcome by G-computation,
@@ -86,6 +86,9 @@ sim_code <- dag_to_sim_script(
 
 # Print the generated R script text to console
 cat(sim_code)
+
+# Set path coefficients with a named list (unlisted paths stay at 1)
+cat(dag_to_sim_script(dag_example, coefficients = list(b_X_Y = 0.5, "U -> Y" = 2)))
 ```
 
 ## G-Computation Example

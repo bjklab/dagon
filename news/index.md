@@ -1,5 +1,25 @@
 # Changelog
 
+## dagon 0.1.2
+
+### New features
+
+- [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md)
+  has a new `coefficients` argument for setting path coefficients with a
+  named list (or named numeric vector), e.g.
+  `coefficients = list(b_X_Y = 0.5, "Z -> Y" = 2)`. Names can be the
+  coefficient names used in the script (`b_<parent>_<child>`) or the
+  paths themselves (`"<parent> -> <child>"`). Paths not listed keep the
+  default coefficient of 1, and a name that does not match a path in the
+  DAG is an error.
+
+### Documentation
+
+- Each vignette explains the two ways to set path coefficients, and
+  simulates data with both: the default coefficients of 1, which the
+  rest of the vignette analyzes, and user-supplied coefficients, whose
+  true effects are recovered by G-computation.
+
 ## dagon 0.1.1
 
 ### Documentation

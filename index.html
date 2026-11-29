@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -68,7 +68,7 @@
 <li>
 <code><a href="reference/plot_dag_custom.html">plot_dag_custom()</a></code>, which plots a DAG with observed variables as plain letters and unobserved (latent) variables as circled letters, on a blank white background</li>
 <li>
-<code><a href="reference/dag_to_sim_script.html">dag_to_sim_script()</a></code>, which writes an executable R script that simulates synthetic data from a DAG in topological order, with named path coefficients, Gaussian noise for continuous variables, and <code><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis()</a></code> for binary variables</li>
+<code><a href="reference/dag_to_sim_script.html">dag_to_sim_script()</a></code>, which writes an executable R script that simulates synthetic data from a DAG in topological order, with named path coefficients (1 by default, or set with a named list), Gaussian noise for continuous variables, and <code><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis()</a></code> for binary variables</li>
 <li>
 <code><a href="reference/emit_gcomputation_script.html">emit_gcomputation_script()</a></code>, which writes an executable R script that estimates the average treatment effect of an exposure on an outcome by G-computation, adjusting for a minimal adjustment set from the DAG, with an optional bootstrapped confidence interval (Section 3.2)</li>
 <li>
@@ -123,7 +123,10 @@
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Print the generated R script text to console</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">sim_code</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">sim_code</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Set path coefficients with a named list (unlisted paths stay at 1)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="reference/dag_to_sim_script.html">dag_to_sim_script</a></span><span class="op">(</span><span class="va">dag_example</span>, coefficients <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b_X_Y <span class="op">=</span> <span class="fl">0.5</span>, <span class="st">"U -&gt; Y"</span> <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="g-computation-example">G-Computation Example<a class="anchor" aria-label="anchor" href="#g-computation-example"></a>

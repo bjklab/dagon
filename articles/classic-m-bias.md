@@ -96,6 +96,26 @@ dag_paths_table(m_bias_dag, adjustment_set = "M")
 
 ## 4. Simulate data
 
+[`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md)
+writes an R script that simulates data in topological order. Each causal
+path gets a named coefficient, `b_<parent>_<child>`, and there are two
+ways to set them:
+
+- **Default coefficients.** Leave out `coefficients`, and every path
+  coefficient is 1. The true effect is then easy to work out by hand:
+  the total effect of `X` on `Y` is the number of directed paths from
+  `X` to `Y`. This is the quickest way to see how the DAG’s structure,
+  not the size of its effects, drives bias.
+- **User-supplied coefficients.** Pass a named list to `coefficients`,
+  e.g. `coefficients = list(b_X_Y = 0.5, "U1 -> M" = 2)`. Each name is
+  either a coefficient name from the script (`b_X_Y`) or the path itself
+  (`"X -> Y"`). Paths you leave out keep the default of 1, and a name
+  that is not a path in the DAG is an error. Use this to match the
+  effect sizes of a real study, to make a bias larger or smaller, or to
+  check that a method recovers effects other than 1.
+
+### Default coefficients
+
 The simulation includes the latent variables, so `d` has columns `U1`
 and `U2`. The models below leave them out, as if they were not measured.
 The binary `X` is simulated with
@@ -159,6 +179,95 @@ eval(parse(text = sim_code))
 #> 6  0.9202157 -0.6217943 0  1.1895566  0.7329242
 ```
 
+### User-supplied coefficients
+
+Here the true effect of `X` on `Y` is 0.5, and the four paths through
+the latent variables are stronger (2). Stronger paths into and out of
+`M` make the bias from adjusting for `M` larger.
+
+``` r
+
+my_coefficients <- list(b_X_Y = 0.5, "U1 -> X" = 2, "U1 -> M" = 2, "U2 -> M" = 2, "U2 -> Y" = 2)
+custom_code <- dag_to_sim_script(m_bias_dag, n = 10000, seed = 1747,
+                                 binary_nodes = "X", outcome_type = "continuous",
+                                 coefficients = my_coefficients)
+cat(custom_code)
+#> # ==========================================================================
+#> # Synthetic Data Simulation from DAG
+#> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
+#> # ==========================================================================
+#> 
+#> set.seed(1747)
+#> n <- 1e+04
+#> 
+#> # --- 1. Path Coefficients ---
+#> b_U1_X <- 2.0
+#> b_U2_Y <- 2.0
+#> b_X_Y <- 0.5
+#> b_U1_M <- 2.0
+#> b_U2_M <- 2.0
+#> 
+#> # --- 2. Data Generation in Topological Order ---
+#> # Exogenous continuous variable: U2
+#> U2 <- rnorm(n, mean = 0, sd = 1)
+#> 
+#> # Exogenous continuous variable: U1
+#> U1 <- rnorm(n, mean = 0, sd = 1)
+#> 
+#> # Endogenous binary variable: X (using plogis)
+#> X <- rbinom(n, size = 1, prob = plogis(0.5 + U1 * b_U1_X))
+#> 
+#> # Endogenous continuous variable: Y
+#> Y <- U2 * b_U2_Y + X * b_X_Y + rnorm(n, 0, 1)
+#> 
+#> # Endogenous continuous variable: M
+#> M <- U1 * b_U1_M + U2 * b_U2_M + rnorm(n, 0, 1)
+#> 
+#> # --- 3. Assemble Data Frame ---
+#> d <- data.frame(
+#>   U2 = U2,
+#>   U1 = U1,
+#>   X = X,
+#>   Y = Y,
+#>   M = M
+#> )
+#> 
+#> # Preview simulated data
+#> head(d)
+```
+
+The script is run in its own environment, so its data frame does not
+replace `d` from the default simulation. It uses a larger sample
+(`n = 10000`) so the estimates sit close to the true values.
+G-computation recovers the new true effect.
+
+``` r
+
+# True effect: the only causal path is X -> Y
+my_coefficients$b_X_Y
+#> [1] 0.5
+
+custom_env <- new.env()
+eval(parse(text = custom_code), envir = custom_env)
+#>           U2         U1 X           Y          M
+#> 1  1.1822688 -0.6009162 1  1.68947131 -0.2487934
+#> 2  0.1548002 -0.1672256 1  1.96583160 -0.2452445
+#> 3 -0.2868550  0.8233741 1  0.04099814  1.0968577
+#> 4  1.3387479  0.1867521 1  2.93805264  3.3355707
+#> 5 -1.0995845 -0.1001499 1 -2.08374222 -1.8413688
+#> 6  0.9202157 -0.7875182 0  0.87377105 -0.2217846
+eval(parse(text = emit_gcomputation_script(m_bias_dag, include_bootstrap = FALSE)),
+     envir = custom_env)
+#> Estimated Marginal ATE (G-computation): 0.4577495
+
+# Adjusting for M is biased (true value: 0.5)
+coef(lm(Y ~ X + M, data = custom_env$d))[["X"]]
+#> [1] -0.8075077
+```
+
+The rest of this vignette uses `d`, the data simulated with the default
+coefficients.
+
 ## 5. Frequentist estimation
 
 ### G-computation
@@ -212,7 +321,7 @@ eval(parse(text = gcomp_code))
 #> 
 #> Intervals : 
 #> Level      Normal        
-#> 95%   ( 0.873,  1.140 )  
+#> 95%   ( 0.876,  1.132 )  
 #> Calculations and Intervals on Original Scale
 ```
 
@@ -235,7 +344,7 @@ eval(parse(text = emit_ipw_script(m_bias_dag, n_bootstrap = 200)))
 #> 
 #> Intervals : 
 #> Level      Normal        
-#> 95%   ( 0.862,  1.138 )  
+#> 95%   ( 0.861,  1.141 )  
 #> Calculations and Intervals on Original Scale
 ```
 
