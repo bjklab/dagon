@@ -6,18 +6,29 @@
 #' Writes an R Markdown (`.Rmd`) report that works through a DAG with each
 #' *dagon* function, following the package's vignettes: it draws the DAG with
 #' [plot_dag_custom()], lists its paths with [dag_paths_table()], simulates
-#' data with [dag_to_sim_script()] (using the path coefficients you supply),
-#' works out the true total effect of the exposure on the outcome from those
-#' coefficients, and estimates it by regression, by G-computation with
+#' data with [dag_to_sim_script()] (using the path coefficients, binary nodes
+#' and outcome type you supply), works out the true total effect of the
+#' exposure on the outcome, and estimates it by regression, by G-computation with
 #' [emit_gcomputation_script()], by inverse probability weighting with
 #' [emit_ipw_script()], and, if *brms* is installed when the report is
 #' rendered, by Bayesian G-computation. A final table compares each estimate
 #' with the true effect.
 #'
-#' The exposure is simulated as binary (so that inverse probability weighting
-#' applies) and all other variables as continuous, so the true total effect is
-#' the sum, over every directed path from the exposure to the outcome, of the
-#' product of the path coefficients along it.
+#' By default the exposure is simulated as binary (so that inverse probability
+#' weighting applies) and all other variables as continuous. Every effect is
+#' the contrast between setting the exposure to 1 and to 0 for everyone: a
+#' difference in means for a continuous outcome, or a risk difference for a
+#' binary outcome. When the outcome and every other variable the exposure
+#' affects are continuous, the true total effect is the sum, over every
+#' directed path from the exposure to the outcome, of the product of the path
+#' coefficients along it. Otherwise (a binary outcome, or a binary variable
+#' downstream of the exposure), the report works it out by simulating the DAG
+#' twice, with the exposure set to 1 and then to 0 for a million units.
+#'
+#' A binary outcome is analysed with logistic models, G-computation and IPW
+#' estimates on the risk-difference scale, and a Bernoulli *brms* model.
+#' Inverse probability weighting needs a binary exposure, so with a continuous
+#' exposure that section is left out.
 #'
 #' The report is written, not rendered. Render it with
 #' `rmarkdown::render()`, or open it in RStudio and knit it. When it is
@@ -41,6 +52,14 @@
 #'   variable marked `[exposure]` in the DAG is used.
 #' @param outcome Character string naming the outcome. If `NULL`, the variable
 #'   marked `[outcome]` in the DAG is used.
+#' @param binary_nodes Character vector of the variables to simulate as
+#'   binary, passed to [dag_to_sim_script()]. If `NULL` (the default), only
+#'   the exposure is binary. Use `character(0)` for no binary variables. An
+#'   outcome listed here is simulated, and analysed, as binary.
+#' @param outcome_type Either `"continuous"` (the default) or `"binary"`: how
+#'   the outcome is simulated, passed to [dag_to_sim_script()]. A report
+#'   analyses one outcome, so `"both"` is not accepted; write one report for
+#'   each outcome type instead.
 #' @param n Sample size for the simulated data (default: 2000).
 #' @param seed Random seed for the simulated data (default: 16).
 #' @param include_brms Logical. If `TRUE` (the default), the report includes
@@ -73,6 +92,11 @@
 #'                       report_filename = file.path(tempdir(), "confounder.Rmd"))
 #' cat(readLines(path, n = 20), sep = "\n")
 #'
+#' # A binary outcome, and a binary confounder as well as a binary exposure
+#' path2 <- dag_to_report(dag, binary_nodes = c("X", "Z"),
+#'                        outcome_type = "binary",
+#'                        report_filename = file.path(tempdir(), "binary.Rmd"))
+#'
 #' \dontrun{
 #' # Default file name, dag_<date>_<time>.Rmd, in the working directory
 #' dag_to_report(dag)
@@ -91,6 +115,8 @@ dag_to_report <- function(dag,
                             "dag_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".Rmd"),
                           exposure = NULL,
                           outcome = NULL,
+                          binary_nodes = NULL,
+                          outcome_type = c("continuous", "binary"),
                           n = 2000,
                           seed = 16,
                           include_brms = TRUE,
@@ -133,11 +159,32 @@ dag_to_report <- function(dag,
   dagitty::exposures(dag) <- exposure
   dagitty::outcomes(dag)  <- outcome
 
+  if (is.null(binary_nodes)) binary_nodes <- exposure
+  if (!is.character(binary_nodes) || anyNA(binary_nodes)) {
+    stop("`binary_nodes` must be a character vector, or `NULL` for a binary ",
+         "exposure only.", call. = FALSE)
+  }
+  binary_nodes <- unique(binary_nodes)
+  if (identical(outcome_type, "both")) {
+    stop("`outcome_type = \"both\"` is not supported: a report analyses one ",
+         "outcome. Use \"continuous\" or \"binary\", or write one report for ",
+         "each.", call. = FALSE)
+  }
+  outcome_type <- match.arg(outcome_type)
+
   # Check the simulation settings and coefficients now, so mistakes are caught
   # before the report is written rather than when it is rendered
-  invisible(dag_to_sim_script(dag, n = n, seed = seed, binary_nodes = exposure,
-                              outcome_type = "continuous",
+  invisible(dag_to_sim_script(dag, n = n, seed = seed, binary_nodes = binary_nodes,
+                              outcome_type = outcome_type,
                               coefficients = coefficients))
+
+  # How the exposure and outcome are simulated decides how they are analysed.
+  # An outcome in `binary_nodes` is simulated as binary whatever `outcome_type`
+  # says (see dag_to_sim_script()).
+  binary_exposure <- exposure %in% binary_nodes
+  binary_outcome  <- outcome_type == "binary" || outcome %in% binary_nodes
+  downstream <- setdiff(dagitty::descendants(dag, exposure), exposure)
+  linear_effect <- !binary_outcome && !any(downstream %in% binary_nodes)
 
   if (file.exists(report_filename) && !overwrite) {
     stop("`report_filename` already exists: ", report_filename,
@@ -157,6 +204,11 @@ dag_to_report <- function(dag,
   lines <- report_lines(
     dag_text     = as.character(dag),
     coef_text    = coefficients_code(coefficients),
+    binary_text  = paste(deparse(binary_nodes), collapse = ""),
+    outcome_type = outcome_type,
+    binary_exposure = binary_exposure,
+    binary_outcome  = binary_outcome,
+    linear_effect   = linear_effect,
     exposure     = exposure,
     outcome      = outcome,
     n            = n,
@@ -197,12 +249,25 @@ dag_string_code <- function(dag_text) {
 
 
 # The text of the report, one element per line
-report_lines <- function(dag_text, coef_text, exposure, outcome, n, seed,
-                         identifiable, has_latent, fits_dir, include_brms,
-                         created) {
+report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
+                         binary_exposure, binary_outcome, linear_effect,
+                         exposure, outcome, n, seed, identifiable, has_latent,
+                         fits_dir, include_brms, created) {
 
   chunk <- function(label, code, options = "") {
     c(sprintf("```{r %s%s}", label, options), code, "```", "")
+  }
+
+  scale <- if (binary_outcome) "risk difference" else "difference in means"
+  scale_text <- if (binary_outcome) {
+    c(sprintf("The outcome is binary, so each effect is a **risk difference**: the"),
+      sprintf("probability that %s = 1 when everyone has %s = 1, minus the", outcome, exposure),
+      sprintf("probability when everyone has %s = 0.", exposure))
+  } else {
+    c(sprintf("The outcome is continuous, so each effect is a **difference in means**:"),
+      sprintf("the mean of %s when everyone has %s = 1, minus the mean when everyone", outcome, exposure),
+      sprintf("has %s = 0%s.", exposure,
+              if (binary_exposure) "" else " (for a continuous exposure, the effect of a one-unit change from 0)"))
   }
 
   identifiable_text <- if (identifiable) {
@@ -215,6 +280,98 @@ report_lines <- function(dag_text, coef_text, exposure, outcome, n, seed,
       "below warn, and their estimates are confounded: compare them with the",
       "true effect in the final table.")
   }
+
+  # The true effect: path products when everything the exposure affects is
+  # continuous, otherwise simulating the DAG under each exposure value
+  true_effect_section <- if (linear_effect) c(
+    "Every variable the exposure affects is continuous, so its effect is",
+    "linear: the true total effect is the sum, over every directed path from",
+    "the exposure to the outcome, of the product of the coefficients along the",
+    "path. The coefficients are the `b_` values the simulation script just",
+    "defined.",
+    "",
+    chunk("true-effect", c(
+      "causal_paths <- paths(dag, exposure, outcome, directed = TRUE)$paths",
+      "path_effect <- function(path) {",
+      "  nodes <- strsplit(path, \" -> \", fixed = TRUE)[[1]]",
+      "  steps <- paste0(\"b_\", head(nodes, -1), \"_\", nodes[-1])",
+      "  prod(unlist(mget(steps, inherits = TRUE)))",
+      "}",
+      "data.frame(path = causal_paths,",
+      "           effect = vapply(causal_paths, path_effect, numeric(1)),",
+      "           row.names = NULL)",
+      "true_effect <- sum(vapply(causal_paths, path_effect, numeric(1)))",
+      "true_effect"
+    ))
+  ) else c(
+    "The outcome, or a variable between the exposure and the outcome, is",
+    "binary, so the effect is not a simple product of path coefficients. The",
+    "true effect is found by simulating the DAG twice for a million units:",
+    "once with the exposure set to 1 for everyone, and once set to 0. Both",
+    "runs use the same seed, so they share their random noise, and the",
+    "difference between them is the effect of the exposure alone. Because the",
+    "effect is not linear, an outcome model that is linear in the exposure can",
+    "be biased even with a valid adjustment set.",
+    "",
+    chunk("true-effect", c(
+      "simulate_intervention <- function(value, n_units = 1e6) {",
+      "  code <- dag_to_sim_script(dag, n = n_units, seed = seed,",
+      "                            binary_nodes = binary_nodes,",
+      "                            outcome_type = outcome_type,",
+      "                            coefficients = coefficients)",
+      "  # Set the exposure to `value` right after it is simulated, so the rest",
+      "  # of the script draws the same random numbers as the other run",
+      "  lines <- strsplit(code, \"\\n\", fixed = TRUE)[[1]]",
+      "  i <- which(startsWith(lines, paste0(exposure, \" <- \")))[1]",
+      "  lines <- append(lines, paste0(exposure, \"[] <- \", value), after = i)",
+      "  env <- new.env()",
+      "  eval(parse(text = lines), envir = env)",
+      "  mean(env$d[[outcome]])",
+      "}",
+      "true_effect <- simulate_intervention(1) - simulate_intervention(0)",
+      "true_effect"
+    ))
+  )
+
+  model_code <- if (binary_outcome) {
+    "fit_model <- function(f) glm(f, data = d, family = binomial)"
+  } else {
+    "fit_model <- function(f) lm(f, data = d)"
+  }
+
+  ipw_section <- if (binary_exposure) c(
+    "## Inverse probability weighting",
+    "",
+    "`emit_ipw_script()` weights each unit by the inverse probability of the",
+    "exposure it received, given the adjustment set, and fits a weighted",
+    "marginal structural model.",
+    if (binary_outcome) c(
+      "With a binary outcome its coefficient is a marginal log odds ratio, so",
+      "the model's predictions are also turned into a risk difference."),
+    "",
+    chunk("ipw", c(
+      sprintf("ipw_code <- emit_ipw_script(dag, is_binary_outcome = %s, n_bootstrap = 200)",
+              binary_outcome),
+      "cat(ipw_code)",
+      "eval(parse(text = ipw_code))",
+      if (binary_outcome) c(
+        "",
+        "# The same weighted model on the risk-difference scale",
+        "ipw_effect <- diff(predict(msm_fit, type = \"response\",",
+        "                           newdata = setNames(data.frame(c(0, 1)), exposure)))",
+        "ipw_effect"
+      ) else "ipw_effect <- ipw_estimate"
+    ))
+  ) else c(
+    "## Inverse probability weighting",
+    "",
+    "Inverse probability weighting needs a binary exposure. The exposure is",
+    "continuous here, so this section is left out. Add the exposure to",
+    "`binary_nodes` to include it.",
+    ""
+  )
+
+  brms_family <- if (binary_outcome) ", family = brms::bernoulli()" else ""
 
   c(
     "---",
@@ -246,6 +403,8 @@ report_lines <- function(dag_text, coef_text, exposure, outcome, n, seed,
     "DAG below with each *dagon* function: drawing the DAG, listing its paths,",
     "simulating data from it, and estimating the effect of the exposure on the",
     "outcome with frequentist and Bayesian models.",
+    "",
+    scale_text,
     "",
     chunk("packages", c("library(dagon)", "library(dagitty)", "library(ggplot2)"),
           ", message = FALSE"),
@@ -280,56 +439,63 @@ report_lines <- function(dag_text, coef_text, exposure, outcome, n, seed,
     "",
     "`dag_to_sim_script()` writes an R script that simulates data in topological",
     "order, with a named coefficient, `b_<parent>_<child>`, for each path. The",
-    "coefficients are set here. Leave `coefficients` as `NULL` for the default",
-    "of 1 on every path, or give a named list: names are coefficient names",
-    "(`b_X_Y`) or paths (`\"X -> Y\"`), and paths not listed stay at 1. The",
-    "exposure is simulated as binary, and the other variables as continuous.",
+    "settings are made here:",
     "",
-    chunk("coefficients", coef_text),
+    "- `coefficients`: `NULL` for the default of 1 on every path, or a named",
+    "  list. Names are coefficient names (`b_X_Y`) or paths (`\"X -> Y\"`), and",
+    "  paths not listed stay at 1.",
+    "- `binary_nodes`: the variables simulated as binary, with `plogis()`. All",
+    "  other variables are continuous, with Gaussian noise.",
+    "- `outcome_type`: `\"continuous\"` or `\"binary\"`. An outcome listed in",
+    "  `binary_nodes` is binary either way.",
+    "",
+    chunk("settings", c(
+      coef_text,
+      paste0("binary_nodes <- ", binary_text),
+      sprintf("outcome_type <- \"%s\"", outcome_type),
+      sprintf("seed <- %s", format(seed, scientific = FALSE))
+    )),
     chunk("sim", c(
-      sprintf("sim_code <- dag_to_sim_script(dag, n = %s, seed = %s,",
-              format(n, scientific = FALSE), format(seed, scientific = FALSE)),
-      "                              binary_nodes = exposure,",
-      "                              outcome_type = \"continuous\",",
+      sprintf("sim_code <- dag_to_sim_script(dag, n = %s, seed = seed,",
+              format(n, scientific = FALSE)),
+      "                              binary_nodes = binary_nodes,",
+      "                              outcome_type = outcome_type,",
       "                              coefficients = coefficients)",
       "cat(sim_code)",
       "eval(parse(text = sim_code))"
     )),
     "## The true effect",
     "",
-    "With a binary exposure and continuous variables elsewhere, the true total",
-    "effect of the exposure on the outcome is the sum, over every directed path",
-    "from the exposure to the outcome, of the product of the coefficients along",
-    "the path. The coefficients are the `b_` values the simulation script just",
-    "defined.",
-    "",
-    chunk("true-effect", c(
-      "causal_paths <- paths(dag, exposure, outcome, directed = TRUE)$paths",
-      "path_effect <- function(path) {",
-      "  nodes <- strsplit(path, \" -> \", fixed = TRUE)[[1]]",
-      "  steps <- paste0(\"b_\", head(nodes, -1), \"_\", nodes[-1])",
-      "  prod(unlist(mget(steps, inherits = TRUE)))",
-      "}",
-      "data.frame(path = causal_paths,",
-      "           effect = vapply(causal_paths, path_effect, numeric(1)),",
-      "           row.names = NULL)",
-      "true_effect <- sum(vapply(causal_paths, path_effect, numeric(1)))",
-      "true_effect"
-    )),
+    true_effect_section,
     "# 5. Frequentist estimation",
     "",
     "## Regression",
     "",
     "The unadjusted regression includes only the exposure. The adjusted",
     "regression adds the adjustment set.",
+    if (binary_outcome) c(
+      "Both are logistic regressions, whose coefficients are conditional log",
+      "odds ratios."),
+    "Each model's effect is put on the",
+    sprintf("%s scale by predicting every unit's outcome with the", scale),
+    "exposure set to 1 and to 0, and averaging the difference.",
     "",
     chunk("regression", c(
       "f_unadjusted <- reformulate(exposure, response = outcome)",
       "f_adjusted   <- reformulate(c(exposure, adj_vars), response = outcome)",
-      "fit_unadjusted <- lm(f_unadjusted, data = d)",
-      "fit_adjusted   <- lm(f_adjusted, data = d)",
-      "rbind(unadjusted = confint(fit_unadjusted)[exposure, ],",
-      "      adjusted   = confint(fit_adjusted)[exposure, ])"
+      model_code,
+      "fit_unadjusted <- fit_model(f_unadjusted)",
+      "fit_adjusted   <- fit_model(f_adjusted)",
+      "coef(summary(fit_adjusted))",
+      "",
+      "standardized_effect <- function(fit) {",
+      "  d1 <- d; d1[[exposure]] <- 1",
+      "  d0 <- d; d0[[exposure]] <- 0",
+      "  mean(predict(fit, newdata = d1, type = \"response\") -",
+      "       predict(fit, newdata = d0, type = \"response\"))",
+      "}",
+      "c(unadjusted = standardized_effect(fit_unadjusted),",
+      "  adjusted   = standardized_effect(fit_adjusted))"
     )),
     "## G-computation",
     "",
@@ -338,33 +504,27 @@ report_lines <- function(dag_text, coef_text, exposure, outcome, n, seed,
     "to 0, and averages the difference, with a bootstrapped confidence interval.",
     "",
     chunk("gcomp", c(
-      "gcomp_code <- emit_gcomputation_script(dag, n_bootstrap = 200)",
+      sprintf("gcomp_code <- emit_gcomputation_script(dag, is_binary_outcome = %s,",
+              binary_outcome),
+      "                                       n_bootstrap = 200)",
       "cat(gcomp_code)",
       "eval(parse(text = gcomp_code))"
     )),
-    "## Inverse probability weighting",
-    "",
-    "`emit_ipw_script()` weights each unit by the inverse probability of the",
-    "exposure it received, given the adjustment set, and fits a weighted",
-    "marginal structural model.",
-    "",
-    chunk("ipw", c(
-      "ipw_code <- emit_ipw_script(dag, n_bootstrap = 200)",
-      "cat(ipw_code)",
-      "eval(parse(text = ipw_code))"
-    )),
+    ipw_section,
     if (include_brms) c(
     "# 6. Bayesian estimation with brms",
     "",
-    "The unadjusted and adjusted models are fitted with *brms*, with a weakly",
-    "informative `normal(0, 5)` prior on the regression coefficients. Each fit is",
-    sprintf("saved in `%s/` and reloaded when the report is rendered again,", fits_dir),
-    "so Stan only runs again if the data, formula, prior or Stan code change.",
+    sprintf("The unadjusted and adjusted models are fitted with *brms*%s, with a",
+            if (binary_outcome) " (Bernoulli models, with a logit link)" else ""),
+    "weakly informative `normal(0, 5)` prior on the regression coefficients.",
+    sprintf("Each fit is saved in `%s/` and reloaded when the report is", fits_dir),
+    "rendered again, so Stan only runs again if the data, formula, prior or",
+    "Stan code change.",
     "",
     chunk("brms-fit", c(
       "fit_brm <- function(formula, data, name) {",
       sprintf("  dir.create(\"%s\", showWarnings = FALSE)", fits_dir),
-      "  brms::brm(formula, data = data,",
+      sprintf("  brms::brm(formula, data = data%s,", brms_family),
       "            prior = brms::prior(normal(0, 5), class = \"b\"),",
       "            chains = 2, cores = 2, iter = 2000, seed = 16,",
       "            refresh = 0, silent = 2,",
@@ -377,7 +537,7 @@ report_lines <- function(dag_text, coef_text, exposure, outcome, n, seed,
     ), ", eval = run_brms, message = FALSE, warning = FALSE"),
     "Bayesian G-computation predicts every outcome with the exposure set to 1",
     "and to 0, once for each posterior draw, and averages the difference. This",
-    "gives a posterior distribution of the average treatment effect.",
+    sprintf("gives a posterior distribution of the effect, as a %s.", scale),
     "",
     chunk("brms-gcomp", c(
       "posterior_ate <- function(fit, data) {",
@@ -392,14 +552,14 @@ report_lines <- function(dag_text, coef_text, exposure, outcome, n, seed,
       "  data.frame(model = deparse(f_adjusted), ate = posterior_ate(bfit_adjusted, d))",
       ")",
       "aggregate(ate ~ model, data = ate_draws,",
-      "          FUN = function(x) round(quantile(x, c(0.025, 0.5, 0.975)), 2))"
+      "          FUN = function(x) round(quantile(x, c(0.025, 0.5, 0.975)), 3))"
     ), ", eval = run_brms"),
     chunk("brms-plot", c(
-      "ggplot(ate_draws, aes(x = ate, fill = model)) +",
-      "  geom_density(alpha = 0.6, colour = NA) +",
+      "ggplot(ate_draws, aes(x = ate, colour = model)) +",
+      "  geom_density(linewidth = 1, key_glyph = \"path\") +",
       "  geom_vline(xintercept = true_effect, linetype = \"dashed\") +",
-      "  labs(x = paste(\"Posterior effect of\", exposure, \"on\", outcome),",
-      "       y = \"Density\", fill = NULL) +",
+      sprintf("  labs(x = paste0(\"Posterior effect of \", exposure, \" on \", outcome, \" (%s)\"),", scale),
+      "       y = \"Density\", colour = NULL) +",
       "  theme_minimal() +",
       "  theme(legend.position = \"bottom\")"
     ), ", eval = run_brms, fig.width = 6"),
@@ -408,17 +568,20 @@ report_lines <- function(dag_text, coef_text, exposure, outcome, n, seed,
     ),
     if (include_brms) "# 7. Summary" else "# 6. Summary",
     "",
+    sprintf("Every estimate below is a %s.", scale),
+    "",
     chunk("summary", c(
       "estimates <- data.frame(",
       "  method = c(paste(\"Regression:\", deparse(f_unadjusted)),",
       "             paste(\"Regression:\", deparse(f_adjusted)),",
-      "             \"G-computation\",",
-      "             \"Inverse probability weighting\"),",
-      "  estimate = c(coef(fit_unadjusted)[[exposure]],",
-      "               coef(fit_adjusted)[[exposure]],",
-      "               ate_point_estimate,",
-      "               ipw_estimate)",
+      "             \"G-computation\"),",
+      "  estimate = c(standardized_effect(fit_unadjusted),",
+      "               standardized_effect(fit_adjusted),",
+      "               ate_point_estimate)",
       ")",
+      if (binary_exposure) c(
+        "estimates <- rbind(estimates, data.frame(",
+        "  method = \"Inverse probability weighting\", estimate = ipw_effect))"),
       "if (run_brms) {",
       "  estimates <- rbind(estimates, data.frame(",
       "    method = paste(\"Bayesian G-computation:\", deparse(f_adjusted)),",
@@ -428,7 +591,7 @@ report_lines <- function(dag_text, coef_text, exposure, outcome, n, seed,
       "estimates <- estimates[!duplicated(estimates$method), ]",
       "estimates$true_effect <- true_effect",
       "estimates$bias <- estimates$estimate - true_effect",
-      "knitr::kable(estimates, digits = 3)"
+      "knitr::kable(estimates, digits = 3, row.names = FALSE)"
     ))
   )
 }

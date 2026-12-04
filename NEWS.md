@@ -1,3 +1,25 @@
+# dagon 0.1.5
+
+## New features
+
+* `dag_to_report()` has new `binary_nodes` and `outcome_type` arguments,
+  passed to `dag_to_sim_script()`. By default only the exposure is binary and
+  the outcome is continuous, as before. A binary outcome is analysed with
+  logistic regression, G-computation and IPW on the risk-difference scale,
+  and a Bernoulli *brms* model. When the outcome, or a variable downstream of
+  the exposure, is binary, the true effect is found by simulating the DAG
+  with the exposure set to 1 and then to 0. With a continuous exposure, the
+  IPW section is left out. `outcome_type = "both"` is not accepted, because a
+  report analyses one outcome.
+
+## Bug fixes
+
+* The posterior plots in `dag_to_report()` reports and in the vignettes draw
+  unfilled density curves instead of semi-transparent filled densities, so
+  they render on graphics devices without transparency support, such as on
+  some Linux systems, where the filled densities failed with a transparency
+  error.
+
 # dagon 0.1.4
 
 ## Breaking changes

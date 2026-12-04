@@ -49,7 +49,8 @@ test_that("coefficients and DAG are written into the report", {
                                  report_filename = path, n = 500, seed = 42))
   rmd <- paste(readLines(path), collapse = "\n")
   expect_match(rmd, 'coefficients <- list(b_X_Y = 0.5, "Z -> X" = 2)', fixed = TRUE)
-  expect_match(rmd, "n = 500, seed = 42", fixed = TRUE)
+  expect_match(rmd, "n = 500, seed = seed", fixed = TRUE)
+  expect_match(rmd, "seed <- 42", fixed = TRUE)
   expect_match(rmd, 'X [exposure,pos="0.000,0.000"]', fixed = TRUE)
 
   path2 <- file.path(withr::local_tempdir(), "report.Rmd")
@@ -120,4 +121,111 @@ test_that("a rendered report recovers the true effect", {
   expect_lt(abs(env$ipw_estimate - 0.5), 0.15)
   # The unadjusted estimate is confounded by Z
   expect_gt(env$estimates$bias[1], 0.5)
+})
+
+test_that("binary_nodes and outcome_type default to a binary exposure and continuous outcome", {
+  path <- file.path(withr::local_tempdir(), "report.Rmd")
+  suppressMessages(dag_to_report(confounder_dag, report_filename = path))
+  rmd <- readLines(path)
+  expect_true(any(rmd == 'binary_nodes <- "X"'))
+  expect_true(any(rmd == 'outcome_type <- "continuous"'))
+  expect_true(any(grepl("binary_nodes = binary_nodes,", rmd, fixed = TRUE)))
+  expect_true(any(grepl("outcome_type = outcome_type,", rmd, fixed = TRUE)))
+  # Linear effect: the true effect is a sum of path products
+  expect_true(any(grepl("path_effect <- function", rmd, fixed = TRUE)))
+  expect_false(any(grepl("simulate_intervention", rmd, fixed = TRUE)))
+})
+
+test_that("a binary outcome is analysed on the risk-difference scale", {
+  path <- file.path(withr::local_tempdir(), "report.Rmd")
+  suppressMessages(dag_to_report(confounder_dag, binary_nodes = c("X", "Z"),
+                                 outcome_type = "binary", report_filename = path))
+  rmd <- readLines(path)
+  expect_true(any(rmd == 'binary_nodes <- c("X", "Z")'))
+  expect_true(any(rmd == 'outcome_type <- "binary"'))
+  expect_true(any(grepl("glm(f, data = d, family = binomial)", rmd, fixed = TRUE)))
+  expect_true(any(grepl("emit_gcomputation_script(dag, is_binary_outcome = TRUE", rmd, fixed = TRUE)))
+  expect_true(any(grepl("emit_ipw_script(dag, is_binary_outcome = TRUE", rmd, fixed = TRUE)))
+  expect_true(any(grepl("family = brms::bernoulli()", rmd, fixed = TRUE)))
+  expect_true(any(grepl("risk difference", rmd, fixed = TRUE)))
+  # Not linear: the true effect is simulated under each exposure value
+  expect_true(any(grepl("simulate_intervention(1) - simulate_intervention(0)", rmd, fixed = TRUE)))
+})
+
+test_that("an outcome listed in binary_nodes is analysed as binary", {
+  path <- file.path(withr::local_tempdir(), "report.Rmd")
+  suppressMessages(dag_to_report(confounder_dag, binary_nodes = c("X", "Y"),
+                                 report_filename = path))
+  rmd <- readLines(path)
+  expect_true(any(grepl("family = binomial", rmd, fixed = TRUE)))
+})
+
+test_that("a continuous exposure leaves out IPW", {
+  path <- file.path(withr::local_tempdir(), "report.Rmd")
+  suppressMessages(dag_to_report(confounder_dag, binary_nodes = character(0),
+                                 report_filename = path))
+  rmd <- readLines(path)
+  expect_true(any(rmd == "binary_nodes <- character(0)"))
+  expect_false(any(grepl("emit_ipw_script(", rmd, fixed = TRUE)))
+  expect_false(any(grepl("ipw_effect", rmd, fixed = TRUE)))
+  expect_true(any(grepl("needs a binary exposure", rmd, fixed = TRUE)))
+})
+
+test_that("a binary variable downstream of the exposure makes the true effect simulated", {
+  path <- file.path(withr::local_tempdir(), "report.Rmd")
+  suppressMessages(dag_to_report("dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }",
+                                 binary_nodes = c("X", "M"), report_filename = path))
+  expect_true(any(grepl("simulate_intervention", readLines(path), fixed = TRUE)))
+  # A binary confounder (not downstream of X) keeps the path-product effect
+  path2 <- file.path(withr::local_tempdir(), "report.Rmd")
+  suppressMessages(dag_to_report(confounder_dag, binary_nodes = c("X", "Z"),
+                                 report_filename = path2))
+  expect_true(any(grepl("path_effect <- function", readLines(path2), fixed = TRUE)))
+})
+
+test_that("the posterior plot draws curves without transparency", {
+  path <- file.path(withr::local_tempdir(), "report.Rmd")
+  suppressMessages(dag_to_report(confounder_dag, report_filename = path))
+  rmd <- readLines(path)
+  expect_false(any(grepl("alpha", rmd, fixed = TRUE)))
+  expect_false(any(grepl("fill", rmd, fixed = TRUE)))
+  expect_true(any(grepl("aes(x = ate, colour = model)", rmd, fixed = TRUE)))
+})
+
+test_that("invalid binary_nodes and outcome_type give informative errors", {
+  path <- file.path(withr::local_tempdir(), "report.Rmd")
+  expect_error(dag_to_report(confounder_dag, outcome_type = "both",
+                             report_filename = path),
+               "a report analyses one outcome")
+  expect_error(dag_to_report(confounder_dag, outcome_type = "count",
+                             report_filename = path),
+               "should be one of")
+  expect_error(dag_to_report(confounder_dag, binary_nodes = 1,
+                             report_filename = path),
+               "`binary_nodes` must be a character vector")
+  expect_warning(suppressMessages(
+    dag_to_report(confounder_dag, binary_nodes = c("X", "Q"), report_filename = path)),
+    "not found in DAG: Q")
+})
+
+test_that("a rendered binary-outcome report recovers the true risk difference", {
+  skip_on_cran()
+  skip_if_not_installed("rmarkdown")
+  skip_if_not(rmarkdown::pandoc_available(), "pandoc is not available")
+  skip_if_not_installed("boot")
+
+  dir <- withr::local_tempdir()
+  path <- file.path(dir, "report.Rmd")
+  suppressMessages(dag_to_report(confounder_dag,
+                                 coefficients = list(b_X_Y = 1, "Z -> Y" = 1),
+                                 binary_nodes = c("X", "Z"), outcome_type = "binary",
+                                 report_filename = path, n = 10000,
+                                 include_brms = FALSE))
+  env <- new.env()
+  suppressWarnings(rmarkdown::render(path, envir = env, quiet = TRUE))
+  # With binary Z: E[Y | do(X = x)] = mean over Z of plogis(0.5 + x + Z)
+  truth <- mean(plogis(0.5 + 1 + 0:1)) - mean(plogis(0.5 + 0 + 0:1))
+  expect_equal(env$true_effect, truth, tolerance = 0.01)
+  expect_lt(abs(env$ate_point_estimate - truth), 0.04)
+  expect_lt(abs(env$ipw_effect - truth), 0.04)
 })
