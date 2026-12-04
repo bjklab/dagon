@@ -229,3 +229,61 @@ test_that("a rendered binary-outcome report recovers the true risk difference", 
   expect_lt(abs(env$ate_point_estimate - truth), 0.04)
   expect_lt(abs(env$ipw_effect - truth), 0.04)
 })
+
+test_that("brms_backend is written into the report and passed to brms::brm()", {
+  path <- file.path(withr::local_tempdir(), "report.Rmd")
+  suppressMessages(dag_to_report(confounder_dag, report_filename = path))
+  rmd <- readLines(path)
+  expect_true(any(rmd == 'brms_backend <- "cmdstanr"'))
+  expect_true(any(grepl("backend = brms_backend", rmd, fixed = TRUE)))
+  expect_false(any(grepl("options(brms.backend", rmd, fixed = TRUE)))
+
+  for (b in c("stanli", "rstan")) {
+    path_b <- file.path(withr::local_tempdir(), "report.Rmd")
+    suppressMessages(dag_to_report(confounder_dag, brms_backend = b,
+                                   report_filename = path_b))
+    expect_true(any(readLines(path_b) == sprintf('brms_backend <- "%s"', b)), info = b)
+  }
+})
+
+test_that("invalid brms_backend values give an error", {
+  path <- file.path(withr::local_tempdir(), "report.Rmd")
+  expect_error(dag_to_report(confounder_dag, brms_backend = "mock",
+                             report_filename = path),
+               "should be one of")
+  expect_false(file.exists(path))
+})
+
+test_that("brms_backend is left out when include_brms = FALSE", {
+  path <- file.path(withr::local_tempdir(), "report.Rmd")
+  suppressMessages(dag_to_report(confounder_dag, include_brms = FALSE,
+                                 brms_backend = "stanli", report_filename = path))
+  rmd <- readLines(path)
+  expect_false(any(grepl("brms_backend", rmd, fixed = TRUE)))
+})
+
+test_that("a missing backend package skips the Bayesian section with a note", {
+  skip_on_cran()
+  skip_if_not_installed("rmarkdown")
+  skip_if_not(rmarkdown::pandoc_available(), "pandoc is not available")
+  skip_if_not_installed("boot")
+
+  dir <- withr::local_tempdir()
+  path <- file.path(dir, "report.Rmd")
+  suppressMessages(dag_to_report(confounder_dag, report_filename = path, n = 1000))
+  # Stand in for a backend whose package is not installed
+  rmd <- readLines(path)
+  rmd[rmd == 'brms_backend <- "cmdstanr"'] <- 'brms_backend <- "notinstalledbackend"'
+  writeLines(rmd, path)
+
+  env <- new.env()
+  suppressWarnings(rmarkdown::render(path, envir = env, quiet = TRUE))
+  expect_false(env$run_brms)
+  # Collapse whitespace: pandoc wraps long lines in the HTML
+  html <- gsub("[[:space:]]+", " ",
+               paste(readLines(file.path(dir, "report.html")), collapse = " "))
+  expect_match(html, "This section was skipped: the notinstalledbackend package is not installed",
+               fixed = TRUE)
+  expect_false(any(grepl("Bayesian", env$estimates$method)))
+  expect_false(dir.exists(file.path(dir, "report_brms-fits")))
+})

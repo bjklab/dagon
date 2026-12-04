@@ -1,3 +1,15 @@
+# dagon 0.1.6
+
+## New features
+
+* `dag_to_report()` has a new `brms_backend` argument for the Stan backend
+  *brms* uses in the report's Bayesian section: `"cmdstanr"` (the default),
+  `"stanli"` (which needs *brms* 2.24.0 or later) or `"rstan"`. It is written
+  at the top of the report and passed to `brms::brm()`, replacing the
+  report's automatic choice between cmdstanr and rstan. If *brms* or the
+  backend is not installed when the report is rendered, the Bayesian section
+  is skipped with a note saying why.
+
 # dagon 0.1.5
 
 ## New features

@@ -65,6 +65,12 @@
 #' @param include_brms Logical. If `TRUE` (the default), the report includes
 #'   the Bayesian (*brms*) section, which runs when the report is rendered if
 #'   *brms* is installed. If `FALSE`, that section is left out.
+#' @param brms_backend The Stan backend *brms* uses to fit the models in the
+#'   Bayesian section, passed to [brms::brm()] as `backend`: `"cmdstanr"` (the
+#'   default), `"stanli"` (which needs *brms* 2.24.0 or later) or `"rstan"`.
+#'   The chosen backend's package must be installed when the report is
+#'   rendered (for `"cmdstanr"`, CmdStan too); if it is not, the Bayesian
+#'   section is skipped with a note. Ignored when `include_brms = FALSE`.
 #' @param overwrite Logical. If `FALSE` (the default), an existing file at
 #'   `report_filename` is not overwritten, and an error is given instead.
 #'
@@ -120,6 +126,7 @@ dag_to_report <- function(dag,
                           n = 2000,
                           seed = 16,
                           include_brms = TRUE,
+                          brms_backend = c("cmdstanr", "stanli", "rstan"),
                           overwrite = FALSE) {
 
   dag <- as_dagitty(dag)
@@ -138,6 +145,7 @@ dag_to_report <- function(dag,
   if (!is_flag(include_brms)) {
     stop("`include_brms` must be TRUE or FALSE.", call. = FALSE)
   }
+  brms_backend <- match.arg(brms_backend)
 
   # Resolve the exposure and outcome, and record them in the DAG itself so the
   # report's DAG carries them for every package function
@@ -217,6 +225,7 @@ dag_to_report <- function(dag,
     has_latent   = length(dagitty::latents(dag)) > 0,
     fits_dir     = paste0(stem, "_brms-fits"),
     include_brms = include_brms,
+    brms_backend = brms_backend,
     created      = format(Sys.time(), "%Y-%m-%d %H:%M")
   )
   writeLines(lines, report_filename)
@@ -252,7 +261,7 @@ dag_string_code <- function(dag_text) {
 report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
                          binary_exposure, binary_outcome, linear_effect,
                          exposure, outcome, n, seed, identifiable, has_latent,
-                         fits_dir, include_brms, created) {
+                         fits_dir, include_brms, brms_backend, created) {
 
   chunk <- function(label, code, options = "") {
     c(sprintf("```{r %s%s}", label, options), code, "```", "")
@@ -386,17 +395,28 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     "knitr::opts_chunk$set(collapse = TRUE, comment = \"#>\",",
     "                      fig.width = 5, fig.height = 3.5, fig.align = \"center\")",
     if (include_brms) c(
-      "# The Bayesian section needs brms (and a working Stan backend); it is",
-      "# skipped when brms is not installed. cmdstanr is used when CmdStan is",
-      "# installed, and rstan otherwise.",
-      "run_brms <- requireNamespace(\"brms\", quietly = TRUE)"
+      "# The Stan backend brms uses: \"cmdstanr\", \"stanli\" or \"rstan\"",
+      sprintf("brms_backend <- \"%s\"", brms_backend),
+      "",
+      "# The Bayesian section needs brms and the backend's package (for cmdstanr,",
+      "# CmdStan too; for stanli, brms 2.24.0 or later). Without them, it is",
+      "# skipped with a note.",
+      "brms_missing <- c(",
+      "  if (!requireNamespace(\"brms\", quietly = TRUE)) \"brms is not installed\",",
+      "  if (!requireNamespace(brms_backend, quietly = TRUE))",
+      "    paste(\"the\", brms_backend, \"package is not installed\"),",
+      "  if (brms_backend == \"cmdstanr\" && requireNamespace(\"cmdstanr\", quietly = TRUE) &&",
+      "      is.null(cmdstanr::cmdstan_version(error_on_NA = FALSE)))",
+      "    \"CmdStan is not installed (see cmdstanr::install_cmdstan())\",",
+      "  if (brms_backend == \"stanli\" && requireNamespace(\"brms\", quietly = TRUE) &&",
+      "      utils::packageVersion(\"brms\") < \"2.24.0\")",
+      "    \"the stanli backend needs brms 2.24.0 or later\"",
+      ")",
+      "run_brms <- length(brms_missing) == 0"
     ) else c(
       "# The report was written with `include_brms = FALSE`",
       "run_brms <- FALSE"
     ),
-    "has_cmdstan <- requireNamespace(\"cmdstanr\", quietly = TRUE) &&",
-    "  !is.null(cmdstanr::cmdstan_version(error_on_NA = FALSE))",
-    "options(brms.backend = if (has_cmdstan) \"cmdstanr\" else \"rstan\")",
     "```",
     "",
     "This report was written by `dagon::dag_to_report()`. It works through the",
@@ -516,18 +536,22 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     "",
     sprintf("The unadjusted and adjusted models are fitted with *brms*%s, with a",
             if (binary_outcome) " (Bernoulli models, with a logit link)" else ""),
-    "weakly informative `normal(0, 5)` prior on the regression coefficients.",
+    "weakly informative `normal(0, 5)` prior on the regression coefficients,",
+    "using the Stan backend set by `brms_backend` at the top of the report.",
     sprintf("Each fit is saved in `%s/` and reloaded when the report is", fits_dir),
     "rendered again, so Stan only runs again if the data, formula, prior or",
     "Stan code change.",
     "",
+    chunk("brms-skipped", c(
+      "cat(\"This section was skipped:\", paste(brms_missing, collapse = \"; \"))"
+    ), ", eval = !run_brms, echo = FALSE, results = \"asis\""),
     chunk("brms-fit", c(
       "fit_brm <- function(formula, data, name) {",
       sprintf("  dir.create(\"%s\", showWarnings = FALSE)", fits_dir),
       sprintf("  brms::brm(formula, data = data%s,", brms_family),
       "            prior = brms::prior(normal(0, 5), class = \"b\"),",
       "            chains = 2, cores = 2, iter = 2000, seed = 16,",
-      "            refresh = 0, silent = 2,",
+      "            refresh = 0, silent = 2, backend = brms_backend,",
       sprintf("            file = file.path(\"%s\", name), file_refit = \"on_change\")", fits_dir),
       "}",
       "",

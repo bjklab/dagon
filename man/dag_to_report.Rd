@@ -15,6 +15,7 @@ dag_to_report(
   n = 2000,
   seed = 16,
   include_brms = TRUE,
+  brms_backend = c("cmdstanr", "stanli", "rstan"),
   overwrite = FALSE
 )
 }
@@ -58,6 +59,13 @@ each outcome type instead.}
 \item{include_brms}{Logical. If \code{TRUE} (the default), the report includes
 the Bayesian (\emph{brms}) section, which runs when the report is rendered if
 \emph{brms} is installed. If \code{FALSE}, that section is left out.}
+
+\item{brms_backend}{The Stan backend \emph{brms} uses to fit the models in the
+Bayesian section, passed to \code{\link[brms:brm]{brms::brm()}} as \code{backend}: \code{"cmdstanr"} (the
+default), \code{"stanli"} (which needs \emph{brms} 2.24.0 or later) or \code{"rstan"}.
+The chosen backend's package must be installed when the report is
+rendered (for \code{"cmdstanr"}, CmdStan too); if it is not, the Bayesian
+section is skipped with a note. Ignored when \code{include_brms = FALSE}.}
 
 \item{overwrite}{Logical. If \code{FALSE} (the default), an existing file at
 \code{report_filename} is not overwritten, and an error is given instead.}
