@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -76,7 +76,7 @@
 <li>
 <code><a href="reference/dag_paths_table.html">dag_paths_table()</a></code>, which lists every path between two variables in a DAG as a <em>gt</em> table, marking each path as open or closed either without adjustment or after conditioning on an adjustment set, with open paths highlighted</li>
 <li>
-<code><a href="reference/dag_to_report.html">dag_to_report()</a></code>, which writes an R Markdown report for a DAG that works through all of the functions above, from drawing the DAG to simulating data with your path coefficients and comparing frequentist and Bayesian (<em>brms</em>) estimates with the true effect</li>
+<code><a href="reference/dag_to_report.html">dag_to_report()</a></code>, which writes an R Markdown report for a DAG that works through all of the functions above, from drawing the DAG to simulating data with your path coefficients, binary nodes and outcome type, and comparing frequentist and Bayesian (<em>brms</em>) estimates with the true effect</li>
 </ul>
 </div>
 <div class="section level2">
@@ -235,7 +235,11 @@
 <span>                        report_filename <span class="op">=</span> <span class="st">"reports/confounder.Rmd"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Render it to HTML</span></span>
-<span><span class="fu">rmarkdown</span><span class="fu">::</span><span class="fu"><a href="https://pkgs.rstudio.com/rmarkdown/reference/render.html" class="external-link">render</a></span><span class="op">(</span><span class="va">report</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">rmarkdown</span><span class="fu">::</span><span class="fu"><a href="https://pkgs.rstudio.com/rmarkdown/reference/render.html" class="external-link">render</a></span><span class="op">(</span><span class="va">report</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># A binary outcome, with binary exposure and confounder: estimates are risk differences</span></span>
+<span><span class="fu"><a href="reference/dag_to_report.html">dag_to_report</a></span><span class="op">(</span><span class="va">dag_confounder</span>, binary_nodes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X"</span>, <span class="st">"Z"</span><span class="op">)</span>, outcome_type <span class="op">=</span> <span class="st">"binary"</span>,</span>
+<span>              report_filename <span class="op">=</span> <span class="st">"reports/confounder_binary.Rmd"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="classic-dag-structures">Classic DAG Structures<a class="anchor" aria-label="anchor" href="#classic-dag-structures"></a>

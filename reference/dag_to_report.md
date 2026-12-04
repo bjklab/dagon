@@ -8,8 +8,8 @@ lists its paths with
 [`dag_paths_table()`](https://bjklab.github.io/dagon/reference/dag_paths_table.md),
 simulates data with
 [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md)
-(using the path coefficients you supply), works out the true total
-effect of the exposure on the outcome from those coefficients, and
+(using the path coefficients, binary nodes and outcome type you supply),
+works out the true total effect of the exposure on the outcome, and
 estimates it by regression, by G-computation with
 [`emit_gcomputation_script()`](https://bjklab.github.io/dagon/reference/emit_gcomputation_script.md),
 by inverse probability weighting with
@@ -27,6 +27,8 @@ dag_to_report(
   report_filename = paste0("dag_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".Rmd"),
   exposure = NULL,
   outcome = NULL,
+  binary_nodes = NULL,
+  outcome_type = c("continuous", "binary"),
   n = 2000,
   seed = 16,
   include_brms = TRUE,
@@ -72,6 +74,22 @@ dag_to_report(
   Character string naming the outcome. If `NULL`, the variable marked
   `[outcome]` in the DAG is used.
 
+- binary_nodes:
+
+  Character vector of the variables to simulate as binary, passed to
+  [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md).
+  If `NULL` (the default), only the exposure is binary. Use
+  `character(0)` for no binary variables. An outcome listed here is
+  simulated, and analysed, as binary.
+
+- outcome_type:
+
+  Either `"continuous"` (the default) or `"binary"`: how the outcome is
+  simulated, passed to
+  [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md).
+  A report analyses one outcome, so `"both"` is not accepted; write one
+  report for each outcome type instead.
+
 - n:
 
   Sample size for the simulated data (default: 2000).
@@ -97,10 +115,22 @@ The path of the written report, invisibly.
 
 ## Details
 
-The exposure is simulated as binary (so that inverse probability
-weighting applies) and all other variables as continuous, so the true
-total effect is the sum, over every directed path from the exposure to
-the outcome, of the product of the path coefficients along it.
+By default the exposure is simulated as binary (so that inverse
+probability weighting applies) and all other variables as continuous.
+Every effect is the contrast between setting the exposure to 1 and to 0
+for everyone: a difference in means for a continuous outcome, or a risk
+difference for a binary outcome. When the outcome and every other
+variable the exposure affects are continuous, the true total effect is
+the sum, over every directed path from the exposure to the outcome, of
+the product of the path coefficients along it. Otherwise (a binary
+outcome, or a binary variable downstream of the exposure), the report
+works it out by simulating the DAG twice, with the exposure set to 1 and
+then to 0 for a million units.
+
+A binary outcome is analysed with logistic models, G-computation and IPW
+estimates on the risk-difference scale, and a Bernoulli *brms* model.
+Inverse probability weighting needs a binary exposure, so with a
+continuous exposure that section is left out.
 
 The report is written, not rendered. Render it with
 [`rmarkdown::render()`](https://pkgs.rstudio.com/rmarkdown/reference/render.html),
@@ -131,11 +161,11 @@ dag <- dagitty::dagitty('dag {
 path <- dag_to_report(dag,
                       coefficients = list(b_X_Y = 0.5, "Z -> X" = 2),
                       report_filename = file.path(tempdir(), "confounder.Rmd"))
-#> Report written to /tmp/RtmpkCFV9l/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmpkCFV9l/confounder.Rmd").
+#> Report written to /tmp/RtmphirR4j/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmphirR4j/confounder.Rmd").
 cat(readLines(path, n = 20), sep = "\n")
 #> ---
 #> title: "DAG report: effect of X on Y"
-#> date: "2026-11-29 22:13"
+#> date: "2026-12-04 05:56"
 #> output:
 #>   html_document:
 #>     toc: true
@@ -153,6 +183,12 @@ cat(readLines(path, n = 20), sep = "\n")
 #> options(brms.backend = if (has_cmdstan) "cmdstanr" else "rstan")
 #> ```
 #> 
+
+# A binary outcome, and a binary confounder as well as a binary exposure
+path2 <- dag_to_report(dag, binary_nodes = c("X", "Z"),
+                       outcome_type = "binary",
+                       report_filename = file.path(tempdir(), "binary.Rmd"))
+#> Report written to /tmp/RtmphirR4j/binary.Rmd. Render it with rmarkdown::render("/tmp/RtmphirR4j/binary.Rmd").
 
 if (FALSE) { # \dontrun{
 # Default file name, dag_<date>_<time>.Rmd, in the working directory

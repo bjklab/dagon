@@ -41,8 +41,8 @@ It includes:
 - [`dag_to_report()`](https://bjklab.github.io/dagon/reference/dag_to_report.md),
   which writes an R Markdown report for a DAG that works through all of
   the functions above, from drawing the DAG to simulating data with your
-  path coefficients and comparing frequentist and Bayesian (*brms*)
-  estimates with the true effect
+  path coefficients, binary nodes and outcome type, and comparing
+  frequentist and Bayesian (*brms*) estimates with the true effect
 
 ## Website
 
@@ -211,6 +211,10 @@ report <- dag_to_report(dag_confounder,
 
 # Render it to HTML
 rmarkdown::render(report)
+
+# A binary outcome, with binary exposure and confounder: estimates are risk differences
+dag_to_report(dag_confounder, binary_nodes = c("X", "Z"), outcome_type = "binary",
+              report_filename = "reports/confounder_binary.Rmd")
 ```
 
 ## Classic DAG Structures

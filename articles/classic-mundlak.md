@@ -378,10 +378,10 @@ aggregate(ate ~ model, data = ate_draws,
 
 ``` r
 
-ggplot(ate_draws, aes(x = ate, fill = model)) +
-  geom_density(alpha = 0.6, colour = NA) +
+ggplot(ate_draws, aes(x = ate, colour = model)) +
+  geom_density(linewidth = 1, key_glyph = "path") +
   geom_vline(xintercept = 1, linetype = "dashed") +
-  labs(x = "Posterior coefficient of X", y = "Density", fill = NULL) +
+  labs(x = "Posterior coefficient of X", y = "Density", colour = NULL) +
   theme_minimal() +
   theme(legend.position = "bottom")
 ```

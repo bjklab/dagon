@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,18 @@
       <small>Source: <a href="https://github.com/bjklab/dagon/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.1.5" id="dagon-015">dagon 0.1.5<a class="anchor" aria-label="anchor" href="#dagon-015"></a></h2>
+<div class="section level3">
+<h3 id="new-features-0-1-5">New features<a class="anchor" aria-label="anchor" href="#new-features-0-1-5"></a></h3>
+<ul><li>
+<code><a href="../reference/dag_to_report.html">dag_to_report()</a></code> has new <code>binary_nodes</code> and <code>outcome_type</code> arguments, passed to <code><a href="../reference/dag_to_sim_script.html">dag_to_sim_script()</a></code>. By default only the exposure is binary and the outcome is continuous, as before. A binary outcome is analysed with logistic regression, G-computation and IPW on the risk-difference scale, and a Bernoulli <em>brms</em> model. When the outcome, or a variable downstream of the exposure, is binary, the true effect is found by simulating the DAG with the exposure set to 1 and then to 0. With a continuous exposure, the IPW section is left out. <code>outcome_type = "both"</code> is not accepted, because a report analyses one outcome.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-0-1-5">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-1-5"></a></h3>
+<ul><li>The posterior plots in <code><a href="../reference/dag_to_report.html">dag_to_report()</a></code> reports and in the vignettes draw unfilled density curves instead of semi-transparent filled densities, so they render on graphics devices without transparency support, such as on some Linux systems, where the filled densities failed with a transparency error.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.4" id="dagon-014">dagon 0.1.4<a class="anchor" aria-label="anchor" href="#dagon-014"></a></h2>
 <div class="section level3">
