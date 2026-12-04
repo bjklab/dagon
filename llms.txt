@@ -215,6 +215,10 @@ rmarkdown::render(report)
 # A binary outcome, with binary exposure and confounder: estimates are risk differences
 dag_to_report(dag_confounder, binary_nodes = c("X", "Z"), outcome_type = "binary",
               report_filename = "reports/confounder_binary.Rmd")
+
+# Choose the Stan backend brms uses: "cmdstanr" (default), "stanli" or "rstan"
+dag_to_report(dag_confounder, brms_backend = "stanli",
+              report_filename = "reports/confounder_stanli.Rmd")
 ```
 
 ## Classic DAG Structures

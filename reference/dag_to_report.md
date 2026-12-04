@@ -32,6 +32,7 @@ dag_to_report(
   n = 2000,
   seed = 16,
   include_brms = TRUE,
+  brms_backend = c("cmdstanr", "stanli", "rstan"),
   overwrite = FALSE
 )
 ```
@@ -104,6 +105,17 @@ dag_to_report(
   (*brms*) section, which runs when the report is rendered if *brms* is
   installed. If `FALSE`, that section is left out.
 
+- brms_backend:
+
+  The Stan backend *brms* uses to fit the models in the Bayesian
+  section, passed to
+  [`brms::brm()`](https://paulbuerkner.com/brms/reference/brm.html) as
+  `backend`: `"cmdstanr"` (the default), `"stanli"` (which needs *brms*
+  2.24.0 or later) or `"rstan"`. The chosen backend's package must be
+  installed when the report is rendered (for `"cmdstanr"`, CmdStan too);
+  if it is not, the Bayesian section is skipped with a note. Ignored
+  when `include_brms = FALSE`.
+
 - overwrite:
 
   Logical. If `FALSE` (the default), an existing file at
@@ -161,11 +173,11 @@ dag <- dagitty::dagitty('dag {
 path <- dag_to_report(dag,
                       coefficients = list(b_X_Y = 0.5, "Z -> X" = 2),
                       report_filename = file.path(tempdir(), "confounder.Rmd"))
-#> Report written to /tmp/RtmphirR4j/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmphirR4j/confounder.Rmd").
+#> Report written to /tmp/RtmpVYhtlu/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmpVYhtlu/confounder.Rmd").
 cat(readLines(path, n = 20), sep = "\n")
 #> ---
 #> title: "DAG report: effect of X on Y"
-#> date: "2026-12-04 05:56"
+#> date: "2026-12-04 06:06"
 #> output:
 #>   html_document:
 #>     toc: true
@@ -174,21 +186,21 @@ cat(readLines(path, n = 20), sep = "\n")
 #> ```{r setup, include = FALSE}
 #> knitr::opts_chunk$set(collapse = TRUE, comment = "#>",
 #>                       fig.width = 5, fig.height = 3.5, fig.align = "center")
-#> # The Bayesian section needs brms (and a working Stan backend); it is
-#> # skipped when brms is not installed. cmdstanr is used when CmdStan is
-#> # installed, and rstan otherwise.
-#> run_brms <- requireNamespace("brms", quietly = TRUE)
-#> has_cmdstan <- requireNamespace("cmdstanr", quietly = TRUE) &&
-#>   !is.null(cmdstanr::cmdstan_version(error_on_NA = FALSE))
-#> options(brms.backend = if (has_cmdstan) "cmdstanr" else "rstan")
-#> ```
+#> # The Stan backend brms uses: "cmdstanr", "stanli" or "rstan"
+#> brms_backend <- "cmdstanr"
 #> 
+#> # The Bayesian section needs brms and the backend's package (for cmdstanr,
+#> # CmdStan too; for stanli, brms 2.24.0 or later). Without them, it is
+#> # skipped with a note.
+#> brms_missing <- c(
+#>   if (!requireNamespace("brms", quietly = TRUE)) "brms is not installed",
+#>   if (!requireNamespace(brms_backend, quietly = TRUE))
 
 # A binary outcome, and a binary confounder as well as a binary exposure
 path2 <- dag_to_report(dag, binary_nodes = c("X", "Z"),
                        outcome_type = "binary",
                        report_filename = file.path(tempdir(), "binary.Rmd"))
-#> Report written to /tmp/RtmphirR4j/binary.Rmd. Render it with rmarkdown::render("/tmp/RtmphirR4j/binary.Rmd").
+#> Report written to /tmp/RtmpVYhtlu/binary.Rmd. Render it with rmarkdown::render("/tmp/RtmpVYhtlu/binary.Rmd").
 
 if (FALSE) { # \dontrun{
 # Default file name, dag_<date>_<time>.Rmd, in the working directory

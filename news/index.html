@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,14 @@
       <small>Source: <a href="https://github.com/bjklab/dagon/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.1.6" id="dagon-016">dagon 0.1.6<a class="anchor" aria-label="anchor" href="#dagon-016"></a></h2>
+<div class="section level3">
+<h3 id="new-features-0-1-6">New features<a class="anchor" aria-label="anchor" href="#new-features-0-1-6"></a></h3>
+<ul><li>
+<code><a href="../reference/dag_to_report.html">dag_to_report()</a></code> has a new <code>brms_backend</code> argument for the Stan backend <em>brms</em> uses in the report’s Bayesian section: <code>"cmdstanr"</code> (the default), <code>"stanli"</code> (which needs <em>brms</em> 2.24.0 or later) or <code>"rstan"</code>. It is written at the top of the report and passed to <code><a href="https://paulbuerkner.com/brms/reference/brm.html" class="external-link">brms::brm()</a></code>, replacing the report’s automatic choice between cmdstanr and rstan. If <em>brms</em> or the backend is not installed when the report is rendered, the Bayesian section is skipped with a note saying why.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.5" id="dagon-015">dagon 0.1.5<a class="anchor" aria-label="anchor" href="#dagon-015"></a></h2>
 <div class="section level3">

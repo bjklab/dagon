@@ -25,7 +25,7 @@ with the true effect."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -86,6 +86,7 @@ with the true effect.</p>
 <span>  n <span class="op">=</span> <span class="fl">2000</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">16</span>,</span>
 <span>  include_brms <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  brms_backend <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cmdstanr"</span>, <span class="st">"stanli"</span>, <span class="st">"rstan"</span><span class="op">)</span>,</span>
 <span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -154,6 +155,15 @@ the Bayesian (<em>brms</em>) section, which runs when the report is rendered if
 <em>brms</em> is installed. If <code>FALSE</code>, that section is left out.</p></dd>
 
 
+<dt id="arg-brms-backend">brms_backend<a class="anchor" aria-label="anchor" href="#arg-brms-backend"></a></dt>
+<dd><p>The Stan backend <em>brms</em> uses to fit the models in the
+Bayesian section, passed to <code><a href="https://paulbuerkner.com/brms/reference/brm.html" class="external-link">brms::brm()</a></code> as <code>backend</code>: <code>"cmdstanr"</code> (the
+default), <code>"stanli"</code> (which needs <em>brms</em> 2.24.0 or later) or <code>"rstan"</code>.
+The chosen backend's package must be installed when the report is
+rendered (for <code>"cmdstanr"</code>, CmdStan too); if it is not, the Bayesian
+section is skipped with a note. Ignored when <code>include_brms = FALSE</code>.</p></dd>
+
+
 <dt id="arg-overwrite">overwrite<a class="anchor" aria-label="anchor" href="#arg-overwrite"></a></dt>
 <dd><p>Logical. If <code>FALSE</code> (the default), an existing file at
 <code>report_filename</code> is not overwritten, and an error is given instead.</p></dd>
@@ -207,11 +217,11 @@ Companion website: <a href="https://theissbendixen.com/dag-book/" class="externa
 <span class="r-in"><span><span class="va">path</span> <span class="op">&lt;-</span> <span class="fu">dag_to_report</span><span class="op">(</span><span class="va">dag</span>,</span></span>
 <span class="r-in"><span>                      coefficients <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b_X_Y <span class="op">=</span> <span class="fl">0.5</span>, <span class="st">"Z -&gt; X"</span> <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                      report_filename <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"confounder.Rmd"</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Report written to /tmp/RtmphirR4j/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmphirR4j/confounder.Rmd").</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Report written to /tmp/RtmpVYhtlu/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmpVYhtlu/confounder.Rmd").</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">path</span>, n <span class="op">=</span> <span class="fl">20</span><span class="op">)</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ---</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> title: "DAG report: effect of X on Y"</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> date: "2026-12-04 05:56"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> date: "2026-12-04 06:06"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> output:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   html_document:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     toc: true</span>
@@ -220,21 +230,21 @@ Companion website: <a href="https://theissbendixen.com/dag-book/" class="externa
 <span class="r-out co"><span class="r-pr">#&gt;</span> ```{r setup, include = FALSE}</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> knitr::opts_chunk$set(collapse = TRUE, comment = "#&gt;",</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                       fig.width = 5, fig.height = 3.5, fig.align = "center")</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # The Bayesian section needs brms (and a working Stan backend); it is</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # skipped when brms is not installed. cmdstanr is used when CmdStan is</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> # installed, and rstan otherwise.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> run_brms &lt;- requireNamespace("brms", quietly = TRUE)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> has_cmdstan &lt;- requireNamespace("cmdstanr", quietly = TRUE) &amp;&amp;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   !is.null(cmdstanr::cmdstan_version(error_on_NA = FALSE))</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> options(brms.backend = if (has_cmdstan) "cmdstanr" else "rstan")</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> ```</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # The Stan backend brms uses: "cmdstanr", "stanli" or "rstan"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> brms_backend &lt;- "cmdstanr"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # The Bayesian section needs brms and the backend's package (for cmdstanr,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # CmdStan too; for stanli, brms 2.24.0 or later). Without them, it is</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # skipped with a note.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> brms_missing &lt;- c(</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   if (!requireNamespace("brms", quietly = TRUE)) "brms is not installed",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   if (!requireNamespace(brms_backend, quietly = TRUE))</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A binary outcome, and a binary confounder as well as a binary exposure</span></span></span>
 <span class="r-in"><span><span class="va">path2</span> <span class="op">&lt;-</span> <span class="fu">dag_to_report</span><span class="op">(</span><span class="va">dag</span>, binary_nodes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X"</span>, <span class="st">"Z"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                       outcome_type <span class="op">=</span> <span class="st">"binary"</span>,</span></span>
 <span class="r-in"><span>                       report_filename <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"binary.Rmd"</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Report written to /tmp/RtmphirR4j/binary.Rmd. Render it with rmarkdown::render("/tmp/RtmphirR4j/binary.Rmd").</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Report written to /tmp/RtmpVYhtlu/binary.Rmd. Render it with rmarkdown::render("/tmp/RtmpVYhtlu/binary.Rmd").</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="co"># Default file name, dag_&lt;date&gt;_&lt;time&gt;.Rmd, in the working directory</span></span></span>
