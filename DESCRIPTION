@@ -1,7 +1,7 @@
 Package: dagon
 Type: Package
 Title: Plotting and Simulating Data from Causal DAGs
-Version: 0.2.1
+Version: 0.2.2
 Authors@R:
     person("Brendan J.", "Kelly", , "brendank@upenn.edu", role = c("aut", "cre", "cph"))
 Description: Draws causal directed acyclic graphs (DAGs) with observed

@@ -342,7 +342,7 @@ test_that("the summary DAG subtitles are valid plotmath", {
     rmd, fixed = TRUE)))
   sub <- bayes_subtitle(Y_p_tp1 ~ X_p_t + mu_p, -0.25)
   expect_true(is.expression(sub))
-  expect_match(paste(deparse(sub[[1]], width.cutoff = 500L), collapse = ""), "Y[list(p, t + \"1\")] %~% X[list(p, t)] + mu[p]",
+  expect_match(paste(deparse(sub[[1]], width.cutoff = 500L), collapse = ""), "Y[p * \",\" * t + \"1\"] %~% X[p * \",\" * t] + mu[p]",
                fixed = TRUE)
   p <- ggplot2::ggplot() + ggplot2::labs(subtitle = sub)
   withr::local_pdf(NULL)  # draw on a null device, leaving no Rplots.pdf

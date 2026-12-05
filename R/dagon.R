@@ -134,7 +134,7 @@ prepare_estimation <- function(dag, exposure, outcome, outcome_column,
 #'     name, read as plotmath.
 #'   * `FALSE`: node names are drawn as they are written.
 #'   * A named character vector of [plotmath][grDevices::plotmath]
-#'     expressions, such as `c(M_p_t = "M[list(p, t)]", Y = "bar(Y)")`, for
+#'     expressions, such as `c(M_p_t = "M[p*','*t]", Y = "bar(Y)")`, for
 #'     the nodes it names; other nodes are formatted as with `TRUE`.
 #'
 #'   A label that is not a valid plotmath expression is drawn as plain text.

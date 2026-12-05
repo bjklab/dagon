@@ -39,10 +39,11 @@ The naming conventions are:
 \itemize{
 \item \strong{Subscripts.} Each underscore starts a subscript: \code{X_t} becomes
 \eqn{X_t} (\code{X[t]}), and \code{M_p_t} becomes \eqn{M_{p,t}}
-(\code{M[list(p, t)]}). Any number of subscripts can be given.
+(\code{M[p*","*t]}), with no space after the comma. Any number of
+subscripts can be given.
 \item \strong{Offsets.} A subscript that ends in \code{p} or \code{m} followed by digits,
 after at least one other character, adds or subtracts that number:
-\code{M_p_tp1} becomes \eqn{M_{p,t+1}} (\code{M[list(p, t + "1")]}) and \code{Y_tm2}
+\code{M_p_tp1} becomes \eqn{M_{p,t+1}} (\code{M[p*","*t+"1"]}) and \code{Y_tm2}
 becomes \eqn{Y_{t-2}} (\code{Y[t - "2"]}).
 \item \strong{Greek letters.} The name of a Greek letter is drawn as that letter,
 in the case it is written: \code{mu_p_t} becomes \eqn{\mu_{p,t}}, \code{Sigma}

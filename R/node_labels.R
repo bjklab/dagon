@@ -10,10 +10,11 @@
 #'
 #' * **Subscripts.** Each underscore starts a subscript: `X_t` becomes
 #'   \eqn{X_t} (`X[t]`), and `M_p_t` becomes \eqn{M_{p,t}}
-#'   (`M[list(p, t)]`). Any number of subscripts can be given.
+#'   (`M[p*","*t]`), with no space after the comma. Any number of
+#'   subscripts can be given.
 #' * **Offsets.** A subscript that ends in `p` or `m` followed by digits,
 #'   after at least one other character, adds or subtracts that number:
-#'   `M_p_tp1` becomes \eqn{M_{p,t+1}} (`M[list(p, t + "1")]`) and `Y_tm2`
+#'   `M_p_tp1` becomes \eqn{M_{p,t+1}} (`M[p*","*t+"1"]`) and `Y_tm2`
 #'   becomes \eqn{Y_{t-2}} (`Y[t - "2"]`).
 #' * **Greek letters.** The name of a Greek letter is drawn as that letter,
 #'   in the case it is written: `mu_p_t` becomes \eqn{\mu_{p,t}}, `Sigma`
@@ -100,7 +101,9 @@ format_one_node_label <- function(name) {
   } else if (length(subs) == 1) {
     paste0(base, "[", subs, "]")
   } else {
-    paste0(base, "[list(", paste(subs, collapse = ", "), ")]")
+    # Joined with a comma string rather than list(), which puts a space after
+    # each comma
+    paste0(base, "[", paste(subs, collapse = "*\",\"*"), "]")
   }
 
   label

@@ -43,7 +43,7 @@ argument of \code{\link[ggdag:dagify]{ggdag::dagify()}} are used instead for the
 name, read as plotmath.
 \item \code{FALSE}: node names are drawn as they are written.
 \item A named character vector of \link[grDevices:plotmath]{plotmath}
-expressions, such as \code{c(M_p_t = "M[list(p, t)]", Y = "bar(Y)")}, for
+expressions, such as \code{c(M_p_t = "M[p*','*t]", Y = "bar(Y)")}, for
 the nodes it names; other nodes are formatted as with \code{TRUE}.
 }
 

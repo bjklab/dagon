@@ -38,10 +38,14 @@ test_that("format_node_label handles subscripts, offsets and Greek letters", {
   expect_equal(
     format_node_label(c("X", "M1", "X_t", "M_p_t", "M_p_tp1", "Y_tm1",
                         "Y_p_tp12", "mu_p_t", "Mu_p_t", "Sigma", "X_alpha")),
-    c("X", "\"M1\"", "X[t]", "M[list(p, t)]", "M[list(p, t+\"1\")]", "Y[t-\"1\"]",
-      "Y[list(p, t+\"12\")]", "mu[list(p, t)]", "Mu[list(p, t)]", "Sigma",
+    c("X", "\"M1\"", "X[t]", "M[p*\",\"*t]", "M[p*\",\"*t+\"1\"]", "Y[t-\"1\"]",
+      "Y[p*\",\"*t+\"12\"]", "mu[p*\",\"*t]", "Mu[p*\",\"*t]", "Sigma",
       "X[alpha]")
   )
+  # Subscripts are joined by a bare comma, not list(), which adds a space;
+  # an offset in the middle still parses
+  expect_equal(format_node_label("A_i_tm1_k"), "A[i*\",\"*t-\"1\"*\",\"*k]")
+  expect_length(parse(text = format_node_label("A_i_tm1_k")), 1)
   # p1 / m1 need a character before them to count as an offset
   expect_equal(format_node_label(c("X_p1", "X_m2")), c("X[\"p1\"]", "X[\"m2\"]"))
   # Digits are strings, so bold() draws them bold; Greek variants stay symbols
@@ -64,7 +68,7 @@ test_that("format_node_label output is valid plotmath", {
 
 test_that("format_formula_label formats each variable and draws ~", {
   expect_equal(format_formula_label("Y_t ~ X_t + M_p_tm1"),
-               "Y[t] %~% X[t] + M[list(p, t - \"1\")]")
+               "Y[t] %~% X[t] + M[p * \",\" * t - \"1\"]")
   expect_equal(format_formula_label(Y ~ X + mu_p), "Y %~% X + mu[p]")
   expect_equal(format_formula_label(c("Y ~ X", "Y ~ X + Z")),
                c("Y %~% X", "Y %~% X + Z"))
@@ -77,7 +81,7 @@ test_that("plot_dag_custom formats node labels as bold plotmath", {
   p <- plot_dag_custom(dag)
   k <- length(p$layers)
   obs <- p$layers[[k]]$data
-  expect_equal(obs$label[obs$name == "M_p_tp1"], "bold(M[list(p, t+\"1\")])")
+  expect_equal(obs$label[obs$name == "M_p_tp1"], "bold(M[p*\",\"*t+\"1\"])")
   expect_equal(p$layers[[k - 1]]$data$label, "bold(mu[p])")
   expect_true(p$layers[[k]]$geom_params$parse)
   expect_no_error(ggplot2::ggplot_build(p))
