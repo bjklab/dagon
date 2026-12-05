@@ -13,8 +13,8 @@
 #'   (`M[list(p, t)]`). Any number of subscripts can be given.
 #' * **Offsets.** A subscript that ends in `p` or `m` followed by digits,
 #'   after at least one other character, adds or subtracts that number:
-#'   `M_p_tp1` becomes \eqn{M_{p,t+1}} (`M[list(p, t+1)]`) and `Y_tm2`
-#'   becomes \eqn{Y_{t-2}} (`Y[t-2]`).
+#'   `M_p_tp1` becomes \eqn{M_{p,t+1}} (`M[list(p, t + "1")]`) and `Y_tm2`
+#'   becomes \eqn{Y_{t-2}} (`Y[t - "2"]`).
 #' * **Greek letters.** The name of a Greek letter is drawn as that letter,
 #'   in the case it is written: `mu_p_t` becomes \eqn{\mu_{p,t}}, `Sigma`
 #'   becomes \eqn{\Sigma}, and `X_alpha` becomes \eqn{X_\alpha}. Capital
@@ -22,9 +22,11 @@
 #'   letters M, A and B, so use lower case (`mu`) for the Greek look.
 #'
 #' A name with no underscore and no Greek letter, such as `X` or `M1`, is
-#' drawn as it is. A name that cannot be made into a plotmath expression
-#' (for example `X__t`, or one that starts with a digit) is drawn as plain
-#' text.
+#' drawn as it is. Parts of a name that contain digits (`M1`, the `1` in
+#' `t+1`) are written as plotmath strings (`"M1"`), because plotmath draws
+#' the digits of symbols and numbers in plain type even inside `bold()`, as
+#' [plot_dag_custom()] draws its labels. A name that cannot be made into a
+#' plotmath expression (for example `X__t`) is drawn as plain text.
 #'
 #' @param x A character vector of node names.
 #'
@@ -90,11 +92,8 @@ format_one_node_label <- function(name) {
     return(plotmath_text(name))
   }
 
-  base <- parts[1]
-  subs <- parts[-1]
-  # A trailing p<digits> or m<digits> after another character is an offset
-  subs <- sub("^(.+)p([0-9]+)$", "\\1+\\2", subs)
-  subs <- sub("^(.+)m([0-9]+)$", "\\1-\\2", subs)
+  base <- plotmath_token(parts[1])
+  subs <- vapply(parts[-1], format_subscript, character(1), USE.NAMES = FALSE)
 
   label <- if (length(subs) == 0) {
     base
@@ -104,11 +103,29 @@ format_one_node_label <- function(name) {
     paste0(base, "[list(", paste(subs, collapse = ", "), ")]")
   }
 
-  # Every piece must be a single R expression, or the label is plain text
-  if (!all(vapply(c(base, subs), is_single_expression, logical(1)))) {
-    return(plotmath_text(name))
-  }
   label
+}
+
+# One subscript: a trailing p<digits> or m<digits> after another character is
+# an offset, so "tp1" becomes t + "1" and "tm2" becomes t - "2".
+format_subscript <- function(sub) {
+  offset <- regmatches(sub, regexec("^(.+)([pm])([0-9]+)$", sub))[[1]]
+  if (length(offset) == 0) return(plotmath_token(sub))
+  paste0(plotmath_token(offset[2]), if (offset[3] == "p") "+" else "-",
+         plotmath_token(offset[4]))
+}
+
+# A name drawn as a plotmath symbol (so Greek letter names become letters),
+# or as a string when it has a digit or is not a valid R name: plotmath draws
+# the digits of symbols and numbers in plain type even inside bold(), but
+# bolds strings.
+plotmath_token <- function(token) {
+  greek_variants <- c("theta1", "phi1", "sigma1", "omega1", "Upsilon1")
+  is_name <- make.names(token) == token
+  if (token %in% greek_variants || (is_name && !grepl("[0-9]", token))) {
+    return(token)
+  }
+  plotmath_text(token)
 }
 
 # Plotmath for one formula written as text: each variable formatted, ~ shown

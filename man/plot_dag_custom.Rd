@@ -11,7 +11,8 @@ plot_dag_custom(
   text_size = 4.5,
   node_labels = TRUE,
   edge_values = NULL,
-  edge_max = NULL
+  edge_max = NULL,
+  expand = 0.1
 )
 }
 \arguments{
@@ -23,8 +24,10 @@ declared with the \verb{[latent]} attribute (e.g. \code{"dag { U [latent]; U -> 
 \code{\link[ggdag:tidy_dagitty]{ggdag::tidy_dagitty()}} (e.g. \code{"auto"}, \code{"circle"}, \code{"sugiyama"}). If the
 DAG already has coordinates, they are used.}
 
-\item{node_size}{Numeric. Size of the circle drawn for unobserved (latent)
-nodes.}
+\item{node_size}{Numeric. The smallest size of the circle drawn for
+unobserved (latent) nodes. A circle grows to fit a wider label, such as
+one with several subscripts, up to twice this size; a label too wide
+even for that is drawn smaller to fit.}
 
 \item{text_size}{Numeric. Font size for node labels.}
 
@@ -59,6 +62,11 @@ outcome.}
 \item{edge_max}{The size of value drawn with the widest edge. Defaults to
 the largest absolute value in \code{edge_values}. Give the same \code{edge_max} to
 several plots to draw their edges on the same scale.}
+
+\item{expand}{Space added around the nodes, as a fraction of the range of
+the node positions, so that labels at the edges are not cut off: one
+number for both axes, or \code{c(x, y)}. Passed to \code{\link[ggdag:expand_plot]{ggdag::expand_plot()}}.
+Defaults to 0.1 (10\% on each side).}
 }
 \value{
 A \code{ggplot} object displaying the DAG on a blank white background.

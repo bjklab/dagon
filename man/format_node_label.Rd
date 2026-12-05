@@ -42,8 +42,8 @@ The naming conventions are:
 (\code{M[list(p, t)]}). Any number of subscripts can be given.
 \item \strong{Offsets.} A subscript that ends in \code{p} or \code{m} followed by digits,
 after at least one other character, adds or subtracts that number:
-\code{M_p_tp1} becomes \eqn{M_{p,t+1}} (\code{M[list(p, t+1)]}) and \code{Y_tm2}
-becomes \eqn{Y_{t-2}} (\code{Y[t-2]}).
+\code{M_p_tp1} becomes \eqn{M_{p,t+1}} (\code{M[list(p, t + "1")]}) and \code{Y_tm2}
+becomes \eqn{Y_{t-2}} (\code{Y[t - "2"]}).
 \item \strong{Greek letters.} The name of a Greek letter is drawn as that letter,
 in the case it is written: \code{mu_p_t} becomes \eqn{\mu_{p,t}}, \code{Sigma}
 becomes \eqn{\Sigma}, and \code{X_alpha} becomes \eqn{X_\alpha}. Capital
@@ -52,9 +52,11 @@ letters M, A and B, so use lower case (\code{mu}) for the Greek look.
 }
 
 A name with no underscore and no Greek letter, such as \code{X} or \code{M1}, is
-drawn as it is. A name that cannot be made into a plotmath expression
-(for example \code{X__t}, or one that starts with a digit) is drawn as plain
-text.
+drawn as it is. Parts of a name that contain digits (\code{M1}, the \code{1} in
+\code{t+1}) are written as plotmath strings (\code{"M1"}), because plotmath draws
+the digits of symbols and numbers in plain type even inside \code{bold()}, as
+\code{\link[=plot_dag_custom]{plot_dag_custom()}} draws its labels. A name that cannot be made into a
+plotmath expression (for example \code{X__t}) is drawn as plain text.
 }
 \examples{
 format_node_label(c("X", "M_p_t", "M_p_tp1", "Y_tm1", "mu_p_t", "Sigma"))

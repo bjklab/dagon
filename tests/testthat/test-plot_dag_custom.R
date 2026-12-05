@@ -38,12 +38,14 @@ test_that("format_node_label handles subscripts, offsets and Greek letters", {
   expect_equal(
     format_node_label(c("X", "M1", "X_t", "M_p_t", "M_p_tp1", "Y_tm1",
                         "Y_p_tp12", "mu_p_t", "Mu_p_t", "Sigma", "X_alpha")),
-    c("X", "M1", "X[t]", "M[list(p, t)]", "M[list(p, t+1)]", "Y[t-1]",
-      "Y[list(p, t+12)]", "mu[list(p, t)]", "Mu[list(p, t)]", "Sigma",
+    c("X", "\"M1\"", "X[t]", "M[list(p, t)]", "M[list(p, t+\"1\")]", "Y[t-\"1\"]",
+      "Y[list(p, t+\"12\")]", "mu[list(p, t)]", "Mu[list(p, t)]", "Sigma",
       "X[alpha]")
   )
   # p1 / m1 need a character before them to count as an offset
-  expect_equal(format_node_label(c("X_p1", "X_m2")), c("X[p1]", "X[m2]"))
+  expect_equal(format_node_label(c("X_p1", "X_m2")), c("X[\"p1\"]", "X[\"m2\"]"))
+  # Digits are strings, so bold() draws them bold; Greek variants stay symbols
+  expect_equal(format_node_label(c("X_1", "theta1_t")), c("X[\"1\"]", "theta1[t]"))
   expect_equal(format_node_label(character(0)), character(0))
   expect_true(is.na(format_node_label(NA_character_)))
   expect_error(format_node_label(1), "character")
@@ -62,7 +64,7 @@ test_that("format_node_label output is valid plotmath", {
 
 test_that("format_formula_label formats each variable and draws ~", {
   expect_equal(format_formula_label("Y_t ~ X_t + M_p_tm1"),
-               "Y[t] %~% X[t] + M[list(p, t - 1)]")
+               "Y[t] %~% X[t] + M[list(p, t - \"1\")]")
   expect_equal(format_formula_label(Y ~ X + mu_p), "Y %~% X + mu[p]")
   expect_equal(format_formula_label(c("Y ~ X", "Y ~ X + Z")),
                c("Y %~% X", "Y %~% X + Z"))
@@ -75,7 +77,7 @@ test_that("plot_dag_custom formats node labels as bold plotmath", {
   p <- plot_dag_custom(dag)
   k <- length(p$layers)
   obs <- p$layers[[k]]$data
-  expect_equal(obs$label[obs$name == "M_p_tp1"], "bold(M[list(p, t+1)])")
+  expect_equal(obs$label[obs$name == "M_p_tp1"], "bold(M[list(p, t+\"1\")])")
   expect_equal(p$layers[[k - 1]]$data$label, "bold(mu[p])")
   expect_true(p$layers[[k]]$geom_params$parse)
   expect_no_error(ggplot2::ggplot_build(p))
@@ -108,4 +110,48 @@ test_that("plot_dag_custom uses labels from ggdag::dagify()", {
   d <- p$layers[[length(p$layers)]]$data
   expect_equal(d$label[d$name == "X"], "bold(alpha[t])")
   expect_equal(d$label[d$name == "Y"], "bold(Y)")
+})
+
+test_that("latent circles grow to fit wide labels, and text shrinks past a limit", {
+  fit <- fit_latent_circles(
+    paste0("bold(", format_node_label(c("U", "U_p_tp1", "Ulongname_p_tp1")), ")"),
+    node_size = 9, text_size = 4.5)
+  # A single letter keeps the default circle and text
+  expect_equal(fit$circle_size[1], 9)
+  expect_equal(fit$text_size[1], 4.5)
+  # Two subscripts: a larger circle, same text
+  expect_gt(fit$circle_size[2], 9)
+  expect_lte(fit$circle_size[2], 18)
+  expect_equal(fit$text_size[2], 4.5)
+  # Too wide for twice the circle: the largest circle, smaller text
+  expect_equal(fit$circle_size[3], 18)
+  expect_lt(fit$text_size[3], 4.5)
+
+  expect_equal(fit_latent_circles(character(0), 9, 4.5),
+               list(circle_size = numeric(0), text_size = numeric(0)))
+})
+
+test_that("plot_dag_custom sizes each latent circle and leaves no stray device", {
+  devices <- grDevices::dev.list()
+  p <- plot_dag_custom("dag { U [latent]; mu_p_tp1 [latent]; U -> X; mu_p_tp1 -> X }")
+  expect_equal(grDevices::dev.list(), devices)
+  k <- length(p$layers)
+  circles <- p$layers[[k - 2]]$data
+  expect_gt(circles$circle_size[circles$name == "mu_p_tp1"],
+            circles$circle_size[circles$name == "U"])
+  expect_no_error(ggplot2::ggplot_build(p))
+})
+
+test_that("plot_dag_custom expands the plot and does not clip labels", {
+  p <- plot_dag_custom("dag { X -> Y }")
+  expect_equal(p$scales$get_scales("x")$expand, ggplot2::expansion(mult = 0.1))
+  expect_equal(p$scales$get_scales("y")$expand, ggplot2::expansion(mult = 0.1))
+  expect_equal(p$coordinates$clip, "off")
+
+  p2 <- plot_dag_custom("dag { X -> Y }", expand = c(0.2, 0.3))
+  expect_equal(p2$scales$get_scales("x")$expand, ggplot2::expansion(mult = 0.2))
+  expect_equal(p2$scales$get_scales("y")$expand, ggplot2::expansion(mult = 0.3))
+
+  expect_error(plot_dag_custom("dag { X -> Y }", expand = -1), "expand")
+  expect_error(plot_dag_custom("dag { X -> Y }", expand = c(1, 2, 3)), "expand")
 })

@@ -294,3 +294,14 @@ test_that("a missing backend package skips the Bayesian section with a note", {
   expect_false(any(grepl("Bayesian", env$estimates$method)))
   expect_false(dir.exists(file.path(dir, "report_brms-fits")))
 })
+
+test_that("the report turns MathJax off", {
+  path <- file.path(withr::local_tempdir(), "report.Rmd")
+  suppressMessages(dag_to_report(confounder_dag, report_filename = path))
+  rmd <- readLines(path)
+  header <- rmd[seq_len(which(rmd == "---")[2])]
+  expect_true(any(grepl("^    mathjax: null$", header)))
+  expect_equal(rmarkdown::yaml_front_matter(path)$output$html_document$mathjax,
+               NULL)
+  expect_true("mathjax" %in% names(rmarkdown::yaml_front_matter(path)$output$html_document))
+})

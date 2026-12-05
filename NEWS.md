@@ -1,3 +1,30 @@
+# dagon 0.1.8
+
+## Minor improvements
+
+* `plot_dag_custom()` leaves room around the nodes with
+  `ggdag::expand_plot()` (10% on each side by default, set with the new
+  `expand` argument) and draws labels in full even where they reach past the
+  panel, so node labels at the edges are no longer cut off. This also applies
+  to `plot_dag_effect()` and the DAG figures in `dag_to_report()` reports.
+
+* Latent (circled) nodes in `plot_dag_custom()` get a circle large enough to
+  hold their label, such as one with several subscripts, up to twice
+  `node_size`. A label too wide even for that is drawn smaller to fit.
+
+## Bug fixes
+
+* Node labels with digits, such as `U1`, `M1` or the `1` in `M_p_tp1`, are
+  drawn fully in bold. Plotmath draws the digits of symbols and numbers in
+  plain type even inside `bold()`, so `format_node_label()` now writes the
+  parts of a name that contain digits as plotmath strings (`"M1"`,
+  `M[list(p, t+"1")]`), which are drawn bold.
+
+* Reports written by `dag_to_report()` turn MathJax off (`mathjax: null`),
+  since they contain no LaTeX math. Rendering them with pandoc 3.8 or later
+  no longer prints the warning "Deprecated: --mathjax", which rmarkdown's
+  default MathJax option causes. The reports also no longer load MathJax.
+
 # dagon 0.1.7
 
 ## New features

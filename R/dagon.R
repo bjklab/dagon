@@ -118,8 +118,10 @@ prepare_estimation <- function(dag, exposure, outcome, outcome_column,
 #' @param layout Character string specifying the layout algorithm passed to
 #'   [ggdag::tidy_dagitty()] (e.g. `"auto"`, `"circle"`, `"sugiyama"`). If the
 #'   DAG already has coordinates, they are used.
-#' @param node_size Numeric. Size of the circle drawn for unobserved (latent)
-#'   nodes.
+#' @param node_size Numeric. The smallest size of the circle drawn for
+#'   unobserved (latent) nodes. A circle grows to fit a wider label, such as
+#'   one with several subscripts, up to twice this size; a label too wide
+#'   even for that is drawn smaller to fit.
 #' @param text_size Numeric. Font size for node labels.
 #' @param node_labels How to label the nodes:
 #'   * `TRUE` (the default): node names are formatted with
@@ -148,6 +150,10 @@ prepare_estimation <- function(dag, exposure, outcome, outcome_column,
 #' @param edge_max The size of value drawn with the widest edge. Defaults to
 #'   the largest absolute value in `edge_values`. Give the same `edge_max` to
 #'   several plots to draw their edges on the same scale.
+#' @param expand Space added around the nodes, as a fraction of the range of
+#'   the node positions, so that labels at the edges are not cut off: one
+#'   number for both axes, or `c(x, y)`. Passed to [ggdag::expand_plot()].
+#'   Defaults to 0.1 (10% on each side).
 #'
 #' @references
 #' Bendixen T, Purzycki BG (2026). *The Data Analyst's Guide to Cause and
@@ -234,7 +240,8 @@ plot_dag_custom <- function(dag,
                             text_size = 4.5,
                             node_labels = TRUE,
                             edge_values = NULL,
-                            edge_max = NULL) {
+                            edge_max = NULL,
+                            expand = 0.1) {
 
   # Ensure the input is a valid dagitty object (keeping any dagify labels)
   dagify_labels <- if (inherits(dag, "dagitty")) attr(dag, "labels") else NULL
@@ -257,6 +264,17 @@ plot_dag_custom <- function(dag,
   observed_nodes <- node_df[!node_df$is_latent, , drop = FALSE]
   latent_nodes   <- node_df[node_df$is_latent, , drop = FALSE]
 
+  # Grow each latent circle (or, past a limit, shrink its text) to fit its label
+  fit <- fit_latent_circles(latent_nodes$label, node_size, text_size)
+  latent_nodes$circle_size <- fit$circle_size
+  latent_nodes$text_size   <- fit$text_size
+
+  if (!is.numeric(expand) || !length(expand) %in% 1:2 || any(!is.finite(expand)) ||
+      any(expand < 0)) {
+    stop("`expand` must be one or two non-negative numbers.", call. = FALSE)
+  }
+  expand <- rep_len(expand, 2)
+
   # Build ggplot DAG
   p <- ggplot(td_data, aes(x = .data$x, y = .data$y,
                            xend = .data$xend, yend = .data$yend)) +
@@ -266,24 +284,24 @@ plot_dag_custom <- function(dag,
     # Unobserved / latent nodes: Draw an open circle border with a white fill
     geom_point(
       data = latent_nodes,
-      aes(x = .data$x, y = .data$y),
+      aes(x = .data$x, y = .data$y, size = .data$circle_size),
       shape = 21,
       fill = "white",
       color = "black",
-      size = node_size,
       stroke = 1,
       inherit.aes = FALSE
     ) +
     # Unobserved / latent nodes: Place letter inside the circle
     geom_text(
       data = latent_nodes,
-      aes(x = .data$x, y = .data$y, label = .data$label),
+      aes(x = .data$x, y = .data$y, label = .data$label, size = .data$text_size),
       color = "black",
-      size = text_size,
       fontface = "bold",
       parse = TRUE,
       inherit.aes = FALSE
     ) +
+    # Circle and latent text sizes are set above, in ggplot2 size units
+    ggplot2::scale_size_identity() +
 
     # Observed nodes: Plain letters on white background (no enclosing circle)
     # geom_label with linewidth = 0 hides the box border while masking edges
@@ -299,6 +317,12 @@ plot_dag_custom <- function(dag,
       parse = TRUE,
       inherit.aes = FALSE
     ) +
+
+    # Room around the nodes so labels at the plot edges are not cut off
+    ggdag::expand_plot(expand_x = ggplot2::expansion(mult = expand[1]),
+                       expand_y = ggplot2::expansion(mult = expand[2])) +
+    # Draw labels and circles in full even if they reach past the panel
+    ggplot2::coord_cartesian(clip = "off") +
 
     # Strip axes, ticks, grid lines, and set pure blank white background
     ggdag::theme_dag() +
@@ -343,6 +367,47 @@ resolve_node_labels <- function(names, node_labels, dagify_labels = NULL) {
   bad <- !vapply(labels, is_single_expression, logical(1))
   labels[bad] <- plotmath_text_vec(labels[bad])
   paste0("bold(", labels, ")")
+}
+
+# Circle and text sizes (ggplot2 size units) for latent nodes, so each circle
+# holds its plotmath label. A circle's diameter is about 0.75 * size mm (shape
+# 21). It grows from node_size to fit the label's diagonal, up to twice
+# node_size; a label too big even then is drawn smaller.
+fit_latent_circles <- function(labels, node_size, text_size) {
+  n <- length(labels)
+  out <- list(circle_size = rep(node_size, n), text_size = rep(text_size, n))
+  if (n == 0) return(out)
+
+  extent <- plotmath_extent_mm(labels, text_size)
+  needed <- sqrt(extent$width^2 + extent$height^2) + 1  # diagonal plus 1 mm
+  min_d  <- 0.75 * node_size
+  max_d  <- 2 * min_d
+
+  out$circle_size <- pmin(pmax(min_d, needed), max_d) / 0.75
+  out$text_size   <- text_size * pmin(1, max_d / needed)
+  out
+}
+
+# Width and height in mm of plotmath labels drawn in bold at `text_size`
+# (ggplot2 size units), measured on a temporary null device.
+plotmath_extent_mm <- function(labels, text_size) {
+  old <- grDevices::dev.cur()
+  grDevices::pdf(NULL)
+  on.exit({
+    grDevices::dev.off()
+    if (old > 1) grDevices::dev.set(old)
+  }, add = TRUE)
+
+  gp <- grid::gpar(fontsize = text_size * ggplot2::.pt, fontface = "bold")
+  measure <- function(label) {
+    expr <- tryCatch(parse(text = label, keep.source = FALSE),
+                     error = function(e) label)
+    g <- grid::textGrob(expr, gp = gp)
+    c(grid::convertWidth(grid::grobWidth(g), "mm", valueOnly = TRUE),
+      grid::convertHeight(grid::grobHeight(g), "mm", valueOnly = TRUE))
+  }
+  m <- vapply(labels, measure, numeric(2), USE.NAMES = FALSE)
+  list(width = m[1, ], height = m[2, ])
 }
 
 plotmath_text_vec <- function(x) {
