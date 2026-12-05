@@ -37,7 +37,7 @@
 #' * `<report name>_brms-fits`, with the *brms* fits, which are reloaded on
 #'   later renders (see the vignettes).
 #' * `<report name>_plots-tables`, with every plot as png and pdf (named after
-#'   its chunk, e.g. `dag-plot-1.png`, `brms-plot-1.pdf`, `summary-dags-1.png`)
+#'   its chunk, e.g. `dag-plot-1.png`, `brms-plot-1.pdf`, `summary-dag-true-1.png`)
 #'   and the *gt* path tables as png and pdf, saved with [save_gt_table()]
 #'   (`paths-table.png`, `paths-adjusted-table.pdf`, ...). Saving the tables
 #'   needs the *webshot2*
@@ -446,10 +446,7 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
       "      utils::packageVersion(\"brms\") < \"2.24.0\")",
       "    \"the stanli backend needs brms 2.24.0 or later\"",
       ")",
-      "run_brms <- length(brms_missing) == 0",
-      "",
-      "# The summary's DAG figure also needs patchwork",
-      "has_patchwork <- requireNamespace(\"patchwork\", quietly = TRUE)"
+      "run_brms <- length(brms_missing) == 0"
     ) else c(
       "# The report was written with `include_brms = FALSE`",
       "run_brms <- FALSE"
@@ -674,11 +671,9 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     "shows the true effect from the simulation, and the others the posterior",
     "medians of the unadjusted and adjusted Bayesian G-computation estimates.",
     "Grey edges are not on a causal path from the exposure to the outcome.",
+    "Each is a figure of its own, saved under its chunk's name.",
     "",
-    chunk("summary-dags-skipped", c(
-      "cat(\"This figure was skipped: the patchwork package is not installed.\")"
-    ), ", eval = run_brms && !has_patchwork, echo = FALSE, results = \"asis\""),
-    chunk("summary-dags", c(
+    chunk("summary-dags-setup", c(
       "bayes_unadjusted <- median(posterior_ate(bfit_unadjusted, d))",
       "bayes_adjusted   <- median(posterior_ate(bfit_adjusted, d))",
       "# The widest edges show the largest of the three effects",
@@ -695,18 +690,20 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
       "bayes_subtitle <- function(formula, estimate) {",
       "  parse(text = sprintf(\"'Bayesian G-computation:' ~ %s * ';' ~~ 'posterior median:' ~ '%.3f'\",",
       "                       format_formula_label(formula), estimate))",
-      "}",
-      "",
-      "patchwork::wrap_plots(",
-      "  effect_dag(true_effect, \"Simulated True Effect\",",
-      "             sprintf(\"True effect: %.3f\", true_effect)),",
-      "  effect_dag(bayes_unadjusted, \"Unadjusted Bayesian Estimate\",",
-      "             bayes_subtitle(f_unadjusted, bayes_unadjusted)),",
-      "  effect_dag(bayes_adjusted, \"Adjusted Bayesian Estimate\",",
-      "             bayes_subtitle(f_adjusted, bayes_adjusted)),",
-      "  ncol = 1",
-      ")"
-    ), ", eval = run_brms && has_patchwork, fig.width = 6, fig.height = 10")
+      "}"
+    ), ", eval = run_brms"),
+    chunk("summary-dag-true", c(
+      "effect_dag(true_effect, \"Simulated True Effect\",",
+      "           sprintf(\"True effect: %.3f\", true_effect))"
+    ), ", eval = run_brms, fig.width = 6, fig.height = 3.5"),
+    chunk("summary-dag-unadjusted", c(
+      "effect_dag(bayes_unadjusted, \"Unadjusted Bayesian Estimate\",",
+      "           bayes_subtitle(f_unadjusted, bayes_unadjusted))"
+    ), ", eval = run_brms, fig.width = 6, fig.height = 3.5"),
+    chunk("summary-dag-adjusted", c(
+      "effect_dag(bayes_adjusted, \"Adjusted Bayesian Estimate\",",
+      "           bayes_subtitle(f_adjusted, bayes_adjusted))"
+    ), ", eval = run_brms, fig.width = 6, fig.height = 3.5")
     )
   )
 }

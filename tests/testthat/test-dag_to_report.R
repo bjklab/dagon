@@ -214,6 +214,11 @@ test_that("the posterior plot draws curves without transparency", {
   # Subtitles format the formulas' variables as plotmath
   expect_true(any(grepl("format_formula_label(formula)", rmd, fixed = TRUE)))
   expect_true(any(grepl("bayes_subtitle(f_adjusted, bayes_adjusted)", rmd, fixed = TRUE)))
+  # Three separate figures, each in its own chunk, not joined with patchwork
+  for (label in c("summary-dag-true", "summary-dag-unadjusted", "summary-dag-adjusted")) {
+    expect_true(any(startsWith(rmd, paste0("```{r ", label, ","))))
+  }
+  expect_false(any(grepl("patchwork", rmd, fixed = TRUE)))
 })
 
 test_that("invalid binary_nodes and outcome_type give informative errors", {

@@ -109,7 +109,7 @@ rendered, two folders are made next to it:
 \item \verb{<report name>_brms-fits}, with the \emph{brms} fits, which are reloaded on
 later renders (see the vignettes).
 \item \verb{<report name>_plots-tables}, with every plot as png and pdf (named after
-its chunk, e.g. \verb{dag-plot-1.png}, \verb{brms-plot-1.pdf}, \verb{summary-dags-1.png})
+its chunk, e.g. \verb{dag-plot-1.png}, \verb{brms-plot-1.pdf}, \verb{summary-dag-true-1.png})
 and the \emph{gt} path tables as png and pdf, saved with \code{\link[=save_gt_table]{save_gt_table()}}
 (\code{paths-table.png}, \code{paths-adjusted-table.pdf}, ...). Saving the tables
 needs the \emph{webshot2}
