@@ -1,3 +1,14 @@
+# dagon 0.1.9
+
+## Minor improvements
+
+* The subtitles of the Bayesian panels in the Summary DAG figure of
+  `dag_to_report()` reports draw each model's formula with
+  `format_formula_label()`, so its variables have subscripts and Greek
+  letters like the DAGs and the posterior plot. As plotmath has no line
+  breaks, the subtitle is one line: "Bayesian G-computation: <formula>;
+  posterior median: <value>".
+
 # dagon 0.1.8
 
 ## Minor improvements

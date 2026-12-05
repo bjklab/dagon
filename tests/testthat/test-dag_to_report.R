@@ -197,6 +197,9 @@ test_that("the posterior plot draws curves without transparency", {
   expect_true(any(grepl("Simulated True Effect", rmd, fixed = TRUE)))
   expect_true(any(grepl("Unadjusted Bayesian Estimate", rmd, fixed = TRUE)))
   expect_true(any(grepl("Adjusted Bayesian Estimate", rmd, fixed = TRUE)))
+  # Subtitles format the formulas' variables as plotmath
+  expect_true(any(grepl("format_formula_label(formula)", rmd, fixed = TRUE)))
+  expect_true(any(grepl("bayes_subtitle(f_adjusted, bayes_adjusted)", rmd, fixed = TRUE)))
 })
 
 test_that("invalid binary_nodes and outcome_type give informative errors", {
@@ -304,4 +307,25 @@ test_that("the report turns MathJax off", {
   expect_equal(rmarkdown::yaml_front_matter(path)$output$html_document$mathjax,
                NULL)
   expect_true("mathjax" %in% names(rmarkdown::yaml_front_matter(path)$output$html_document))
+})
+
+test_that("the summary DAG subtitles are valid plotmath", {
+  bayes_subtitle <- function(formula, estimate) {
+    parse(text = sprintf("'Bayesian G-computation:' ~ %s * ';' ~~ 'posterior median:' ~ '%.3f'",
+                         format_formula_label(formula), estimate))
+  }
+  path <- file.path(withr::local_tempdir(), "report.Rmd")
+  suppressMessages(dag_to_report(confounder_dag, report_filename = path))
+  rmd <- readLines(path)
+  # The helper in the report matches the one tested here
+  expect_true(any(grepl(
+    "'Bayesian G-computation:' ~ %s * ';' ~~ 'posterior median:' ~ '%.3f'",
+    rmd, fixed = TRUE)))
+  sub <- bayes_subtitle(Y_p_tp1 ~ X_p_t + mu_p, -0.25)
+  expect_true(is.expression(sub))
+  expect_match(paste(deparse(sub[[1]], width.cutoff = 500L), collapse = ""), "Y[list(p, t + \"1\")] %~% X[list(p, t)] + mu[p]",
+               fixed = TRUE)
+  p <- ggplot2::ggplot() + ggplot2::labs(subtitle = sub)
+  withr::local_pdf(NULL)  # draw on a null device, leaving no Rplots.pdf
+  expect_no_error(ggplot2::ggplotGrob(p))
 })
