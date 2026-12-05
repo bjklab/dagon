@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -42,11 +42,18 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.2.1" id="dagon-021">dagon 0.2.1<a class="anchor" aria-label="anchor" href="#dagon-021"></a></h2>
+<div class="section level3">
+<h3 id="minor-improvements-0-2-1">Minor improvements<a class="anchor" aria-label="anchor" href="#minor-improvements-0-2-1"></a></h3>
+<ul><li>The three DAGs at the end of the Summary of <code><a href="../reference/dag_to_report.html">dag_to_report()</a></code> reports are now separate figures, one after the other, each in its own chunk (<code>summary-dag-true</code>, <code>summary-dag-unadjusted</code> and <code>summary-dag-adjusted</code>), so each is saved as its own png and pdf. They are no longer joined with <em>patchwork</em>, which reports no longer need.</li>
+</ul></div>
+</div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.0" id="dagon-020">dagon 0.2.0<a class="anchor" aria-label="anchor" href="#dagon-020"></a></h2>
 <div class="section level3">
 <h3 id="new-features-0-2-0">New features<a class="anchor" aria-label="anchor" href="#new-features-0-2-0"></a></h3>
-<ul><li><p>Rendering a <code><a href="../reference/dag_to_report.html">dag_to_report()</a></code> report now also makes a folder named <code>&lt;report name&gt;_plots-tables</code> next to it, beside the <code>&lt;report name&gt;_brms-fits</code> folder. It holds every plot as png and pdf, named after its chunk (e.g. <code>dag-plot-1.png</code>, <code>brms-plot-1.pdf</code>, <code>summary-dags-1.png</code>), and the <em>gt</em> path tables as png and pdf (<code>paths-table.png</code>, <code>paths-adjusted-table.pdf</code>). Saving the tables needs the <em>webshot2</em> package and Chrome; without <em>webshot2</em> the tables are shown but not saved, with a note in the report.</p></li>
-<li><p><code><a href="../reference/save_gt_table.html">save_gt_table()</a></code> saves a <em>gt</em> table, such as one from <code><a href="../reference/dag_paths_table.html">dag_paths_table()</a></code>, as png and pdf. The pdf is printed by Chrome on a page cropped to the table (<code><a href="https://gt.rstudio.com/reference/gtsave.html" class="external-link">gt::gtsave()</a></code> prints it at the top of a full letter page). It needs <em>webshot2</em> and Chrome; <em>webshot2</em> and <em>chromote</em> are new suggested packages. The folder is not named <code>&lt;report name&gt;_files</code>, because rmarkdown deletes that folder after rendering. The chunk that draws the DAG is now labelled <code>dag-plot</code> (it was <code>plot</code>).</p></li>
+<ul><li><p>Rendering a <code><a href="../reference/dag_to_report.html">dag_to_report()</a></code> report now also makes a folder named <code>&lt;report name&gt;_plots-tables</code> next to it, beside the <code>&lt;report name&gt;_brms-fits</code> folder. It holds every plot as png and pdf, named after its chunk (e.g. <code>dag-plot-1.png</code>, <code>brms-plot-1.pdf</code>, <code>summary-dags-1.png</code>), and the <em>gt</em> path tables as png and pdf (<code>paths-table.png</code>, <code>paths-adjusted-table.pdf</code>). Saving the tables needs the <em>webshot2</em> package and Chrome; without <em>webshot2</em> the tables are shown but not saved, with a note in the report. The folder is not named <code>&lt;report name&gt;_files</code>, because rmarkdown deletes that folder after rendering. The chunk that draws the DAG is now labelled <code>dag-plot</code> (it was <code>plot</code>).</p></li>
+<li><p><code><a href="../reference/save_gt_table.html">save_gt_table()</a></code> saves a <em>gt</em> table, such as one from <code><a href="../reference/dag_paths_table.html">dag_paths_table()</a></code>, as png and pdf. The pdf is printed by Chrome on a page cropped to the table (<code><a href="https://gt.rstudio.com/reference/gtsave.html" class="external-link">gt::gtsave()</a></code> prints it at the top of a full letter page). It needs <em>webshot2</em> and Chrome; <em>webshot2</em> and <em>chromote</em> are new suggested packages.</p></li>
 </ul></div>
 </div>
     <div class="section level2">
