@@ -1,5 +1,42 @@
 # Changelog
 
+## dagon 0.1.8
+
+### Minor improvements
+
+- [`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md)
+  leaves room around the nodes with
+  [`ggdag::expand_plot()`](https://r-causal.github.io/ggdag/reference/expand_plot.html)
+  (10% on each side by default, set with the new `expand` argument) and
+  draws labels in full even where they reach past the panel, so node
+  labels at the edges are no longer cut off. This also applies to
+  [`plot_dag_effect()`](https://bjklab.github.io/dagon/reference/plot_dag_effect.md)
+  and the DAG figures in
+  [`dag_to_report()`](https://bjklab.github.io/dagon/reference/dag_to_report.md)
+  reports.
+
+- Latent (circled) nodes in
+  [`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md)
+  get a circle large enough to hold their label, such as one with
+  several subscripts, up to twice `node_size`. A label too wide even for
+  that is drawn smaller to fit.
+
+### Bug fixes
+
+- Node labels with digits, such as `U1`, `M1` or the `1` in `M_p_tp1`,
+  are drawn fully in bold. Plotmath draws the digits of symbols and
+  numbers in plain type even inside `bold()`, so
+  [`format_node_label()`](https://bjklab.github.io/dagon/reference/format_node_label.md)
+  now writes the parts of a name that contain digits as plotmath strings
+  (`"M1"`, `M[list(p, t+"1")]`), which are drawn bold.
+
+- Reports written by
+  [`dag_to_report()`](https://bjklab.github.io/dagon/reference/dag_to_report.md)
+  turn MathJax off (`mathjax: null`), since they contain no LaTeX math.
+  Rendering them with pandoc 3.8 or later no longer prints the warning
+  “Deprecated: –mathjax”, which rmarkdown’s default MathJax option
+  causes. The reports also no longer load MathJax.
+
 ## dagon 0.1.7
 
 ### New features

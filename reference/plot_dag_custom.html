@@ -15,7 +15,7 @@ decoration are removed, leaving a blank white background."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -67,7 +67,8 @@ decoration are removed, leaving a blank white background.</p>
 <span>  text_size <span class="op">=</span> <span class="fl">4.5</span>,</span>
 <span>  node_labels <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  edge_values <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  edge_max <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  edge_max <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  expand <span class="op">=</span> <span class="fl">0.1</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -88,8 +89,10 @@ DAG already has coordinates, they are used.</p></dd>
 
 
 <dt id="arg-node-size">node_size<a class="anchor" aria-label="anchor" href="#arg-node-size"></a></dt>
-<dd><p>Numeric. Size of the circle drawn for unobserved (latent)
-nodes.</p></dd>
+<dd><p>Numeric. The smallest size of the circle drawn for
+unobserved (latent) nodes. A circle grows to fit a wider label, such as
+one with several subscripts, up to twice this size; a label too wide
+even for that is drawn smaller to fit.</p></dd>
 
 
 <dt id="arg-text-size">text_size<a class="anchor" aria-label="anchor" href="#arg-text-size"></a></dt>
@@ -128,6 +131,13 @@ outcome.</p></dd>
 <dd><p>The size of value drawn with the widest edge. Defaults to
 the largest absolute value in <code>edge_values</code>. Give the same <code>edge_max</code> to
 several plots to draw their edges on the same scale.</p></dd>
+
+
+<dt id="arg-expand">expand<a class="anchor" aria-label="anchor" href="#arg-expand"></a></dt>
+<dd><p>Space added around the nodes, as a fraction of the range of
+the node positions, so that labels at the edges are not cut off: one
+number for both axes, or <code>c(x, y)</code>. Passed to <code><a href="https://r-causal.github.io/ggdag/reference/expand_plot.html" class="external-link">ggdag::expand_plot()</a></code>.
+Defaults to 0.1 (10% on each side).</p></dd>
 
 </dl></div>
     <div class="section level2">

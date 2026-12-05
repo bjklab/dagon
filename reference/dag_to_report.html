@@ -25,7 +25,7 @@ with the true effect."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -217,14 +217,17 @@ Companion website: <a href="https://theissbendixen.com/dag-book/" class="externa
 <span class="r-in"><span><span class="va">path</span> <span class="op">&lt;-</span> <span class="fu">dag_to_report</span><span class="op">(</span><span class="va">dag</span>,</span></span>
 <span class="r-in"><span>                      coefficients <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b_X_Y <span class="op">=</span> <span class="fl">0.5</span>, <span class="st">"Z -&gt; X"</span> <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                      report_filename <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"confounder.Rmd"</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Report written to /tmp/RtmpPBgwLl/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmpPBgwLl/confounder.Rmd").</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Report written to /tmp/Rtmp5tr21a/confounder.Rmd. Render it with rmarkdown::render("/tmp/Rtmp5tr21a/confounder.Rmd").</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">path</span>, n <span class="op">=</span> <span class="fl">20</span><span class="op">)</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ---</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> title: "DAG report: effect of X on Y"</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> date: "2026-12-05 04:22"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> date: "2026-12-05 04:49"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> output:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   html_document:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     toc: true</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     # The report has no LaTeX math, so MathJax is not needed. Without it,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     # pandoc 3.8 or later does not warn that --mathjax is deprecated.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     mathjax: null</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ---</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ```{r setup, include = FALSE}</span>
@@ -236,15 +239,12 @@ Companion website: <a href="https://theissbendixen.com/dag-book/" class="externa
 <span class="r-out co"><span class="r-pr">#&gt;</span> # The Bayesian section needs brms and the backend's package (for cmdstanr,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # CmdStan too; for stanli, brms 2.24.0 or later). Without them, it is</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # skipped with a note.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> brms_missing &lt;- c(</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   if (!requireNamespace("brms", quietly = TRUE)) "brms is not installed",</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   if (!requireNamespace(brms_backend, quietly = TRUE))</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A binary outcome, and a binary confounder as well as a binary exposure</span></span></span>
 <span class="r-in"><span><span class="va">path2</span> <span class="op">&lt;-</span> <span class="fu">dag_to_report</span><span class="op">(</span><span class="va">dag</span>, binary_nodes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X"</span>, <span class="st">"Z"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                       outcome_type <span class="op">=</span> <span class="st">"binary"</span>,</span></span>
 <span class="r-in"><span>                       report_filename <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"binary.Rmd"</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Report written to /tmp/RtmpPBgwLl/binary.Rmd. Render it with rmarkdown::render("/tmp/RtmpPBgwLl/binary.Rmd").</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Report written to /tmp/Rtmp5tr21a/binary.Rmd. Render it with rmarkdown::render("/tmp/Rtmp5tr21a/binary.Rmd").</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="co"># Default file name, dag_&lt;date&gt;_&lt;time&gt;.Rmd, in the working directory</span></span></span>

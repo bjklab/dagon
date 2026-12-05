@@ -16,7 +16,8 @@ plot_dag_custom(
   text_size = 4.5,
   node_labels = TRUE,
   edge_values = NULL,
-  edge_max = NULL
+  edge_max = NULL,
+  expand = 0.1
 )
 ```
 
@@ -38,7 +39,10 @@ plot_dag_custom(
 
 - node_size:
 
-  Numeric. Size of the circle drawn for unobserved (latent) nodes.
+  Numeric. The smallest size of the circle drawn for unobserved (latent)
+  nodes. A circle grows to fit a wider label, such as one with several
+  subscripts, up to twice this size; a label too wide even for that is
+  drawn smaller to fit.
 
 - text_size:
 
@@ -87,6 +91,14 @@ plot_dag_custom(
   The size of value drawn with the widest edge. Defaults to the largest
   absolute value in `edge_values`. Give the same `edge_max` to several
   plots to draw their edges on the same scale.
+
+- expand:
+
+  Space added around the nodes, as a fraction of the range of the node
+  positions, so that labels at the edges are not cut off: one number for
+  both axes, or `c(x, y)`. Passed to
+  [`ggdag::expand_plot()`](https://r-causal.github.io/ggdag/reference/expand_plot.html).
+  Defaults to 0.1 (10% on each side).
 
 ## Value
 

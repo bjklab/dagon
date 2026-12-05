@@ -173,14 +173,17 @@ dag <- dagitty::dagitty('dag {
 path <- dag_to_report(dag,
                       coefficients = list(b_X_Y = 0.5, "Z -> X" = 2),
                       report_filename = file.path(tempdir(), "confounder.Rmd"))
-#> Report written to /tmp/RtmpPBgwLl/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmpPBgwLl/confounder.Rmd").
+#> Report written to /tmp/Rtmp5tr21a/confounder.Rmd. Render it with rmarkdown::render("/tmp/Rtmp5tr21a/confounder.Rmd").
 cat(readLines(path, n = 20), sep = "\n")
 #> ---
 #> title: "DAG report: effect of X on Y"
-#> date: "2026-12-05 04:22"
+#> date: "2026-12-05 04:49"
 #> output:
 #>   html_document:
 #>     toc: true
+#>     # The report has no LaTeX math, so MathJax is not needed. Without it,
+#>     # pandoc 3.8 or later does not warn that --mathjax is deprecated.
+#>     mathjax: null
 #> ---
 #> 
 #> ```{r setup, include = FALSE}
@@ -192,15 +195,12 @@ cat(readLines(path, n = 20), sep = "\n")
 #> # The Bayesian section needs brms and the backend's package (for cmdstanr,
 #> # CmdStan too; for stanli, brms 2.24.0 or later). Without them, it is
 #> # skipped with a note.
-#> brms_missing <- c(
-#>   if (!requireNamespace("brms", quietly = TRUE)) "brms is not installed",
-#>   if (!requireNamespace(brms_backend, quietly = TRUE))
 
 # A binary outcome, and a binary confounder as well as a binary exposure
 path2 <- dag_to_report(dag, binary_nodes = c("X", "Z"),
                        outcome_type = "binary",
                        report_filename = file.path(tempdir(), "binary.Rmd"))
-#> Report written to /tmp/RtmpPBgwLl/binary.Rmd. Render it with rmarkdown::render("/tmp/RtmpPBgwLl/binary.Rmd").
+#> Report written to /tmp/Rtmp5tr21a/binary.Rmd. Render it with rmarkdown::render("/tmp/Rtmp5tr21a/binary.Rmd").
 
 if (FALSE) { # \dontrun{
 # Default file name, dag_<date>_<time>.Rmd, in the working directory

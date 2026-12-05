@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,19 @@
       <small>Source: <a href="https://github.com/bjklab/dagon/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.1.8" id="dagon-018">dagon 0.1.8<a class="anchor" aria-label="anchor" href="#dagon-018"></a></h2>
+<div class="section level3">
+<h3 id="minor-improvements-0-1-8">Minor improvements<a class="anchor" aria-label="anchor" href="#minor-improvements-0-1-8"></a></h3>
+<ul><li><p><code><a href="../reference/plot_dag_custom.html">plot_dag_custom()</a></code> leaves room around the nodes with <code><a href="https://r-causal.github.io/ggdag/reference/expand_plot.html" class="external-link">ggdag::expand_plot()</a></code> (10% on each side by default, set with the new <code>expand</code> argument) and draws labels in full even where they reach past the panel, so node labels at the edges are no longer cut off. This also applies to <code><a href="../reference/plot_dag_effect.html">plot_dag_effect()</a></code> and the DAG figures in <code><a href="../reference/dag_to_report.html">dag_to_report()</a></code> reports.</p></li>
+<li><p>Latent (circled) nodes in <code><a href="../reference/plot_dag_custom.html">plot_dag_custom()</a></code> get a circle large enough to hold their label, such as one with several subscripts, up to twice <code>node_size</code>. A label too wide even for that is drawn smaller to fit.</p></li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-0-1-8">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-1-8"></a></h3>
+<ul><li><p>Node labels with digits, such as <code>U1</code>, <code>M1</code> or the <code>1</code> in <code>M_p_tp1</code>, are drawn fully in bold. Plotmath draws the digits of symbols and numbers in plain type even inside <code>bold()</code>, so <code><a href="../reference/format_node_label.html">format_node_label()</a></code> now writes the parts of a name that contain digits as plotmath strings (<code>"M1"</code>, <code>M[list(p, t+"1")]</code>), which are drawn bold.</p></li>
+<li><p>Reports written by <code><a href="../reference/dag_to_report.html">dag_to_report()</a></code> turn MathJax off (<code>mathjax: null</code>), since they contain no LaTeX math. Rendering them with pandoc 3.8 or later no longer prints the warning “Deprecated: –mathjax”, which rmarkdown’s default MathJax option causes. The reports also no longer load MathJax.</p></li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.7" id="dagon-017">dagon 0.1.7<a class="anchor" aria-label="anchor" href="#dagon-017"></a></h2>
 <div class="section level3">

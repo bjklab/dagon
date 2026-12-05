@@ -50,8 +50,8 @@ The naming conventions are:
 
 - **Offsets.** A subscript that ends in `p` or `m` followed by digits,
   after at least one other character, adds or subtracts that number:
-  `M_p_tp1` becomes \\M\_{p,t+1}\\ (`M[list(p, t+1)]`) and `Y_tm2`
-  becomes \\Y\_{t-2}\\ (`Y[t-2]`).
+  `M_p_tp1` becomes \\M\_{p,t+1}\\ (`M[list(p, t + "1")]`) and `Y_tm2`
+  becomes \\Y\_{t-2}\\ (`Y[t - "2"]`).
 
 - **Greek letters.** The name of a Greek letter is drawn as that letter,
   in the case it is written: `mu_p_t` becomes \\\mu\_{p,t}\\, `Sigma`
@@ -60,9 +60,12 @@ The naming conventions are:
   letters M, A and B, so use lower case (`mu`) for the Greek look.
 
 A name with no underscore and no Greek letter, such as `X` or `M1`, is
-drawn as it is. A name that cannot be made into a plotmath expression
-(for example `X__t`, or one that starts with a digit) is drawn as plain
-text.
+drawn as it is. Parts of a name that contain digits (`M1`, the `1` in
+`t+1`) are written as plotmath strings (`"M1"`), because plotmath draws
+the digits of symbols and numbers in plain type even inside `bold()`, as
+[`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md)
+draws its labels. A name that cannot be made into a plotmath expression
+(for example `X__t`) is drawn as plain text.
 
 ## See also
 
@@ -73,8 +76,8 @@ whose `node_labels` argument uses these labels.
 
 ``` r
 format_node_label(c("X", "M_p_t", "M_p_tp1", "Y_tm1", "mu_p_t", "Sigma"))
-#> [1] "X"               "M[list(p, t)]"   "M[list(p, t+1)]" "Y[t-1]"         
-#> [5] "mu[list(p, t)]"  "Sigma"          
+#> [1] "X"                   "M[list(p, t)]"       "M[list(p, t+\"1\")]"
+#> [4] "Y[t-\"1\"]"          "mu[list(p, t)]"      "Sigma"              
 
 # Use the labels in any ggplot2 plot
 library(ggplot2)
@@ -85,7 +88,7 @@ ggplot(nodes, aes(x, y, label = format_node_label(name))) +
 
 
 format_formula_label("Y_t ~ X_t + M_p_tm1")
-#> [1] "Y[t] %~% X[t] + M[list(p, t - 1)]"
+#> [1] "Y[t] %~% X[t] + M[list(p, t - \"1\")]"
 format_formula_label(Y ~ X + Z)
 #> [1] "Y %~% X + Z"
 ```
