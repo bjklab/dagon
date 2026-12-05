@@ -12,9 +12,12 @@ reference:
   - title: Draw a DAG
     desc: >
       Plot a DAG with observed variables as plain letters and latent
-      variables as circled letters.
+      variables as circled letters, with node names drawn with subscripts
+      and Greek letters.
     contents:
       - plot_dag_custom
+      - plot_dag_effect
+      - format_node_label
   - title: Find open and closed paths
     desc: >
       List every path between two variables, and whether it is open without

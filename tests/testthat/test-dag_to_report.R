@@ -190,6 +190,13 @@ test_that("the posterior plot draws curves without transparency", {
   expect_false(any(grepl("alpha", rmd, fixed = TRUE)))
   expect_false(any(grepl("fill", rmd, fixed = TRUE)))
   expect_true(any(grepl("aes(x = ate, colour = model)", rmd, fixed = TRUE)))
+  expect_true(any(grepl("outline.type = \"upper\", trim = TRUE", rmd, fixed = TRUE)))
+  expect_true(any(grepl("format_formula_label(x)", rmd, fixed = TRUE)))
+  expect_true(any(grepl("format_node_label(exposure)", rmd, fixed = TRUE)))
+  expect_true(any(grepl("plot_dag_effect(dag, effect", rmd, fixed = TRUE)))
+  expect_true(any(grepl("Simulated True Effect", rmd, fixed = TRUE)))
+  expect_true(any(grepl("Unadjusted Bayesian Estimate", rmd, fixed = TRUE)))
+  expect_true(any(grepl("Adjusted Bayesian Estimate", rmd, fixed = TRUE)))
 })
 
 test_that("invalid binary_nodes and outcome_type give informative errors", {

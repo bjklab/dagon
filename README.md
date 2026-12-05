@@ -16,7 +16,17 @@ It includes:
 
 - `plot_dag_custom()`, which plots a DAG with observed variables as
   plain letters and unobserved (latent) variables as circled letters, on
-  a blank white background
+  a blank white background, with node names such as `M_p_tp1` or `mu_p`
+  drawn with subscripts and Greek letters
+- `plot_dag_effect()`, which draws a DAG with an effect of the exposure
+  on the outcome on the edges of its causal paths: blue for positive,
+  red for negative, and wider for larger effects (`plot_dag_custom()`
+  can do the same for any edges with its `edge_values` argument)
+- `format_node_label()` and `format_formula_label()`, which turn node
+  names and model formulas into plotmath labels: underscores become
+  subscripts (`M_p_t` is drawn as M<sub>p,t</sub>), a trailing `p1` or
+  `m1` in a subscript becomes +1 or −1 (`M_p_tp1` is drawn as
+  M<sub>p,t+1</sub>), and Greek letter names become Greek letters
 - `dag_to_sim_script()`, which writes an executable R script that
   simulates synthetic data from a DAG in topological order, with named
   path coefficients (1 by default, or set with a named list), Gaussian

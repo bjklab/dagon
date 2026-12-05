@@ -121,6 +121,33 @@ prepare_estimation <- function(dag, exposure, outcome, outcome_column,
 #' @param node_size Numeric. Size of the circle drawn for unobserved (latent)
 #'   nodes.
 #' @param text_size Numeric. Font size for node labels.
+#' @param node_labels How to label the nodes:
+#'   * `TRUE` (the default): node names are formatted with
+#'     [format_node_label()], so underscores become subscripts
+#'     (`M_p_t` is drawn as \eqn{M_{p,t}}), a trailing `p1` or `m1` in a
+#'     subscript becomes `+1` or `-1` (`M_p_tp1` is drawn as
+#'     \eqn{M_{p,t+1}}), and Greek letter names are drawn as Greek letters
+#'     (`mu_p_t` is drawn as \eqn{\mu_{p,t}}). Labels set with the `labels`
+#'     argument of [ggdag::dagify()] are used instead for the nodes they
+#'     name, read as plotmath.
+#'   * `FALSE`: node names are drawn as they are written.
+#'   * A named character vector of [plotmath][grDevices::plotmath]
+#'     expressions, such as `c(M_p_t = "M[list(p, t)]", Y = "bar(Y)")`, for
+#'     the nodes it names; other nodes are formatted as with `TRUE`.
+#'
+#'   A label that is not a valid plotmath expression is drawn as plain text.
+#' @param edge_values Optional named numeric vector of values for some
+#'   edges, such as effects or path coefficients. Names are paths
+#'   (`"X -> Y"`) or coefficient names (`b_X_Y`), as in the `coefficients`
+#'   argument of [dag_to_sim_script()]. Each named edge is drawn blue if its
+#'   value is positive and red if it is negative, with a width that grows
+#'   with the size of the value; the other edges are drawn thin and grey. With
+#'   the default `NULL`, all edges are drawn black. [plot_dag_effect()] uses
+#'   this to draw an effect on the causal paths from an exposure to an
+#'   outcome.
+#' @param edge_max The size of value drawn with the widest edge. Defaults to
+#'   the largest absolute value in `edge_values`. Give the same `edge_max` to
+#'   several plots to draw their edges on the same scale.
 #'
 #' @references
 #' Bendixen T, Purzycki BG (2026). *The Data Analyst's Guide to Cause and
@@ -176,15 +203,41 @@ prepare_estimation <- function(dag, exposure, outcome, outcome_column,
 #' # which are drawn as circled letters
 #' plot_dag_custom(m_bias_dag)
 #'
+#' # Subscripts, time offsets and Greek letters in node names
+#' panel_dag <- dagitty::dagitty('dag {
+#'   X_p_t [exposure, pos="0,0"]
+#'   mu_p [latent, pos="1,1"]
+#'   M_p_tp1 [pos="1,0"]
+#'   Y_p_tp2 [outcome, pos="2,0"]
+#'   X_p_t -> M_p_tp1 -> Y_p_tp2
+#'   mu_p -> X_p_t
+#'   mu_p -> Y_p_tp2
+#' }')
+#' plot_dag_custom(panel_dag)
+#'
+#' # Custom plotmath labels for some nodes
+#' plot_dag_custom(panel_dag, node_labels = c(mu_p = "bar(mu)[p]"))
+#'
+#' # Node names exactly as written
+#' plot_dag_custom(panel_dag, node_labels = FALSE)
+#'
+#' # Edges coloured and sized by path coefficients
+#' plot_dag_custom(mediator_dag,
+#'                 edge_values = c("X -> M" = 0.5, "M -> Y" = 2, "X -> Y" = -1))
+#'
 #' @importFrom ggplot2 ggplot aes geom_point geom_text geom_label unit theme
 #'   element_rect .data
 #' @export
 plot_dag_custom <- function(dag,
                             layout = "auto",
                             node_size = 9,
-                            text_size = 4.5) {
+                            text_size = 4.5,
+                            node_labels = TRUE,
+                            edge_values = NULL,
+                            edge_max = NULL) {
 
-  # Ensure the input is a valid dagitty object
+  # Ensure the input is a valid dagitty object (keeping any dagify labels)
+  dagify_labels <- if (inherits(dag, "dagitty")) attr(dag, "labels") else NULL
   dag <- as_dagitty(dag)
 
   # Identify latent (unobserved) variables from dagitty
@@ -193,10 +246,12 @@ plot_dag_custom <- function(dag,
   # Convert dagitty object into a tidy_dagitty data structure
   td <- ggdag::tidy_dagitty(dag, layout = layout)
   td_data <- as.data.frame(td$data)
+  edge_style <- resolve_edge_style(dag, td_data, edge_values, edge_max)
 
   # Extract distinct node coordinates and annotate latent status
   node_df <- unique(td_data[!is.na(td_data$name), c("name", "x", "y")])
   node_df$is_latent <- node_df$name %in% latent_vars
+  node_df$label <- resolve_node_labels(node_df$name, node_labels, dagify_labels)
 
   # Separate observed and unobserved (latent) subsets
   observed_nodes <- node_df[!node_df$is_latent, , drop = FALSE]
@@ -206,7 +261,7 @@ plot_dag_custom <- function(dag,
   p <- ggplot(td_data, aes(x = .data$x, y = .data$y,
                            xend = .data$xend, yend = .data$yend)) +
     # Draw directed causal edges with arrows
-    ggdag::geom_dag_edges() +
+    edge_style$layers +
 
     # Unobserved / latent nodes: Draw an open circle border with a white fill
     geom_point(
@@ -222,10 +277,11 @@ plot_dag_custom <- function(dag,
     # Unobserved / latent nodes: Place letter inside the circle
     geom_text(
       data = latent_nodes,
-      aes(x = .data$x, y = .data$y, label = .data$name),
+      aes(x = .data$x, y = .data$y, label = .data$label),
       color = "black",
       size = text_size,
       fontface = "bold",
+      parse = TRUE,
       inherit.aes = FALSE
     ) +
 
@@ -233,13 +289,14 @@ plot_dag_custom <- function(dag,
     # geom_label with linewidth = 0 hides the box border while masking edges
     geom_label(
       data = observed_nodes,
-      aes(x = .data$x, y = .data$y, label = .data$name),
+      aes(x = .data$x, y = .data$y, label = .data$label),
       fill = "white",
       color = "black",
       linewidth = 0,
       label.padding = unit(0.2, "lines"),
       size = text_size,
       fontface = "bold",
+      parse = TRUE,
       inherit.aes = FALSE
     ) +
 
@@ -251,6 +308,117 @@ plot_dag_custom <- function(dag,
     )
 
   p
+}
+
+# Plotmath labels for plot_dag_custom(): formatted names, overridden by labels
+# from dagify() and then by user-supplied labels; invalid ones become text.
+resolve_node_labels <- function(names, node_labels, dagify_labels = NULL) {
+  # plotmath ignores fontface, so bold is set in the expression itself
+  if (isFALSE(node_labels)) return(paste0("bold(", plotmath_text_vec(names), ")"))
+
+  custom <- NULL
+  if (is.character(node_labels)) {
+    if (is.null(names(node_labels)) || any(names(node_labels) == "")) {
+      stop("`node_labels` must be TRUE, FALSE or a named character vector.",
+           call. = FALSE)
+    }
+    unknown <- setdiff(names(node_labels), names)
+    if (length(unknown) > 0) {
+      stop("`node_labels` names nodes that are not in the DAG: ",
+           paste(unknown, collapse = ", "), ".", call. = FALSE)
+    }
+    custom <- node_labels
+  } else if (!isTRUE(node_labels)) {
+    stop("`node_labels` must be TRUE, FALSE or a named character vector.",
+         call. = FALSE)
+  }
+
+  labels <- format_node_label(names)
+  for (given in list(dagify_labels, custom)) {
+    if (is.null(given) || is.null(names(given))) next
+    hit <- match(names(given), names)
+    keep <- !is.na(hit)
+    labels[hit[keep]] <- as.character(given[keep])
+  }
+  bad <- !vapply(labels, is_single_expression, logical(1))
+  labels[bad] <- plotmath_text_vec(labels[bad])
+  paste0("bold(", labels, ")")
+}
+
+plotmath_text_vec <- function(x) {
+  vapply(x, plotmath_text, character(1), USE.NAMES = FALSE)
+}
+
+# Edge colours and widths for plot_dag_custom(): without edge_values, the
+# default black edges; with them, named edges blue (positive) or red
+# (negative) with widths scaled by size, and other edges thin and grey.
+resolve_edge_style <- function(dag, td_data, edge_values, edge_max) {
+  if (is.null(edge_values)) return(list(layers = list(ggdag::geom_dag_edges())))
+
+  values <- match_edge_values(dag, edge_values)
+  if (is.null(edge_max)) {
+    edge_max <- if (length(values) > 0) max(abs(values)) else 0
+  }
+  if (!is.numeric(edge_max) || length(edge_max) != 1 || !is.finite(edge_max) ||
+      edge_max < 0) {
+    stop("`edge_max` must be a single non-negative number.", call. = FALSE)
+  }
+
+  key <- paste0(td_data$name, "->", td_data$to)
+  value <- unname(values[key])
+  has_value <- !is.na(value)
+  size <- if (edge_max > 0) pmin(abs(value) / edge_max, 1) else 0
+
+  td_data$edge_colour <- ifelse(!has_value, "grey70",
+                         ifelse(value > 0, "#2166AC",
+                         ifelse(value < 0, "#B2182B", "grey40")))
+  td_data$edge_width <- ifelse(has_value, 0.6 + 2.9 * size, 0.4)
+
+  list(layers = list(
+    ggdag::geom_dag_edges(
+      aes(edge_colour = .data$edge_colour, edge_width = .data$edge_width),
+      data_directed = td_data[!is.na(td_data$direction) &
+                                td_data$direction == "->", , drop = FALSE],
+      data_bidirected = td_data[!is.na(td_data$direction) &
+                                  td_data$direction == "<->", , drop = FALSE]
+    ),
+    ggraph::scale_edge_colour_identity(),
+    ggraph::scale_edge_width_identity()
+  ))
+}
+
+# Match a named numeric vector to the DAG's directed edges. Names are
+# "<parent> -> <child>" or "b_<parent>_<child>"; returns values named
+# "<parent>-><child>".
+match_edge_values <- function(dag, edge_values) {
+  if (!is.numeric(edge_values) || any(!is.finite(edge_values))) {
+    stop("`edge_values` must be a named numeric vector of finite values.",
+         call. = FALSE)
+  }
+  given <- names(edge_values)
+  if (length(edge_values) > 0 &&
+      (is.null(given) || anyNA(given) || any(!nzchar(given)))) {
+    stop("Every element of `edge_values` must be named, e.g. ",
+         "`c(\"X -> Y\" = 0.5)` or `c(b_X_Y = 0.5)`.", call. = FALSE)
+  }
+  all_edges <- dagitty::edges(dag)
+  directed  <- all_edges[all_edges$e == "->", , drop = FALSE]
+  path_keys <- paste0(directed$v, "->", directed$w)
+  b_names   <- paste0("b_", directed$v, "_", directed$w)
+
+  key <- gsub("[[:space:]]", "", given)
+  idx <- match(key, path_keys)
+  idx[is.na(idx)] <- match(key[is.na(idx)], b_names)
+  if (anyNA(idx)) {
+    stop("`edge_values` names not matching a directed path in the DAG: ",
+         paste(given[is.na(idx)], collapse = ", "), ".", call. = FALSE)
+  }
+  if (anyDuplicated(idx)) {
+    stop("`edge_values` gives more than one value for: ",
+         paste(unique(path_keys[idx][duplicated(idx)]), collapse = ", "), ".",
+         call. = FALSE)
+  }
+  stats::setNames(as.numeric(edge_values), path_keys[idx])
 }
 
 

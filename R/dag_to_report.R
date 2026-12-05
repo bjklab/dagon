@@ -412,7 +412,10 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
       "      utils::packageVersion(\"brms\") < \"2.24.0\")",
       "    \"the stanli backend needs brms 2.24.0 or later\"",
       ")",
-      "run_brms <- length(brms_missing) == 0"
+      "run_brms <- length(brms_missing) == 0",
+      "",
+      "# The summary's DAG figure also needs patchwork",
+      "has_patchwork <- requireNamespace(\"patchwork\", quietly = TRUE)"
     ) else c(
       "# The report was written with `include_brms = FALSE`",
       "run_brms <- FALSE"
@@ -580,9 +583,13 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     ), ", eval = run_brms"),
     chunk("brms-plot", c(
       "ggplot(ate_draws, aes(x = ate, colour = model)) +",
-      "  geom_density(linewidth = 1, key_glyph = \"path\") +",
+      "  geom_density(linewidth = 1, key_glyph = \"path\",",
+      "               outline.type = \"upper\", trim = TRUE) +",
       "  geom_vline(xintercept = true_effect, linetype = \"dashed\") +",
-      sprintf("  labs(x = paste0(\"Posterior effect of \", exposure, \" on \", outcome, \" (%s)\"),", scale),
+      "  # Draw the formulas' variable names with subscripts and Greek letters",
+      "  scale_colour_discrete(labels = function(x) parse(text = format_formula_label(x))) +",
+      "  labs(x = parse(text = paste0(\"'Posterior effect of' ~ \", format_node_label(exposure),",
+      sprintf("                               \" ~ 'on' ~ \", format_node_label(outcome), \" ~ '(%s)'\")),", scale),
       "       y = \"Density\", colour = NULL) +",
       "  theme_minimal() +",
       "  theme(legend.position = \"bottom\")"
@@ -616,6 +623,44 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
       "estimates$true_effect <- true_effect",
       "estimates$bias <- estimates$estimate - true_effect",
       "knitr::kable(estimates, digits = 3, row.names = FALSE)"
-    ))
+    )),
+    if (include_brms) c(
+    "## Effects drawn on the DAG",
+    "",
+    "Each DAG below draws an effect of the exposure on the outcome on the edges",
+    "of its causal paths: blue for a positive effect, red for a negative one,",
+    "and wider for a larger effect, on the same scale in all three. The first",
+    "shows the true effect from the simulation, and the others the posterior",
+    "medians of the unadjusted and adjusted Bayesian G-computation estimates.",
+    "Grey edges are not on a causal path from the exposure to the outcome.",
+    "",
+    chunk("summary-dags-skipped", c(
+      "cat(\"This figure was skipped: the patchwork package is not installed.\")"
+    ), ", eval = run_brms && !has_patchwork, echo = FALSE, results = \"asis\""),
+    chunk("summary-dags", c(
+      "bayes_unadjusted <- median(posterior_ate(bfit_unadjusted, d))",
+      "bayes_adjusted   <- median(posterior_ate(bfit_adjusted, d))",
+      "# The widest edges show the largest of the three effects",
+      "edge_max <- max(abs(c(true_effect, bayes_unadjusted, bayes_adjusted)))",
+      "",
+      "effect_dag <- function(effect, title, subtitle) {",
+      "  plot_dag_effect(dag, effect, exposure = exposure, outcome = outcome,",
+      "                  edge_max = edge_max) +",
+      "    labs(title = title, subtitle = subtitle)",
+      "}",
+      "",
+      "patchwork::wrap_plots(",
+      "  effect_dag(true_effect, \"Simulated True Effect\",",
+      "             sprintf(\"True effect: %.3f\", true_effect)),",
+      "  effect_dag(bayes_unadjusted, \"Unadjusted Bayesian Estimate\",",
+      "             sprintf(\"Bayesian G-computation: %s\\nPosterior median: %.3f\",",
+      "                     deparse(f_unadjusted), bayes_unadjusted)),",
+      "  effect_dag(bayes_adjusted, \"Adjusted Bayesian Estimate\",",
+      "             sprintf(\"Bayesian G-computation: %s\\nPosterior median: %.3f\",",
+      "                     deparse(f_adjusted), bayes_adjusted)),",
+      "  ncol = 1",
+      ")"
+    ), ", eval = run_brms && has_patchwork, fig.width = 6, fig.height = 10")
+    )
   )
 }

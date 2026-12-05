@@ -5,7 +5,10 @@ export(dag_to_report)
 export(dag_to_sim_script)
 export(emit_gcomputation_script)
 export(emit_ipw_script)
+export(format_formula_label)
+export(format_node_label)
 export(plot_dag_custom)
+export(plot_dag_effect)
 importFrom(ggplot2,
   .data,
   aes,

@@ -1,3 +1,53 @@
+# dagon 0.1.7
+
+## New features
+
+* `format_node_label()` turns node names into plotmath labels. Each
+  underscore starts a subscript, so `M_p_t` is drawn as M with subscripts p
+  and t (`M[list(p, t)]`). A subscript ending in `p` or `m` and a number,
+  after another character, adds or subtracts that number, so `M_p_tp1` is
+  drawn as `M[list(p, t+1)]` and `Y_tm1` as `Y[t-1]`. Greek letter names are
+  drawn as Greek letters, so `mu_p_t` is drawn as `mu[list(p, t)]`.
+  `format_formula_label()` does the same for the variables in a model
+  formula, for plot legends.
+
+* `plot_dag_custom()` has a new `node_labels` argument. By default
+  (`TRUE`) node names are formatted with `format_node_label()`, and labels
+  set with the `labels` argument of `ggdag::dagify()` are used for the nodes
+  they name. `FALSE` draws names as written, and a named character vector
+  gives plotmath labels for chosen nodes. Names without underscores or Greek
+  letters, such as `X` or `M1`, are drawn as before.
+
+* `plot_dag_effect()` draws a DAG with an effect of the exposure on the
+  outcome, such as a true effect or an estimate, on the edges of every causal
+  path between them: blue for a positive effect, red for a negative one, and
+  wider for a larger one. Its `edge_max` argument puts several plots on the
+  same scale. Other edges are drawn thin and grey.
+
+* `plot_dag_custom()` has new `edge_values` and `edge_max` arguments to
+  colour and size chosen edges by a value, such as a path coefficient.
+  Edges are named as in the `coefficients` argument of
+  `dag_to_sim_script()`.
+
+* The Summary of `dag_to_report()` reports ends with a figure of three DAGs,
+  one above the other, drawn with `plot_dag_effect()` on a common scale:
+  the simulated true effect, and the unadjusted and adjusted Bayesian
+  G-computation estimates (posterior medians), with each model's formula in
+  its subtitle. It needs *brms* and *patchwork*, and is skipped with a note
+  if *patchwork* is not installed. *patchwork* is a new suggested package,
+  and *ggraph* (already used by *ggdag*) is a new import.
+
+* The posterior plot in `dag_to_report()` reports draws each model's formula
+  in its legend with `format_formula_label()`, and the exposure and outcome
+  in its x-axis title with `format_node_label()`.
+
+## Minor improvements
+
+* The posterior density curves in the vignettes and in `dag_to_report()`
+  reports are drawn only over each model's own posterior draws
+  (`trim = TRUE`), so they no longer run along the x-axis under the other
+  models' curves.
+
 # dagon 0.1.6
 
 ## New features
