@@ -121,6 +121,20 @@ test_that("a rendered report recovers the true effect", {
   expect_lt(abs(env$ipw_estimate - 0.5), 0.15)
   # The unadjusted estimate is confounded by Z
   expect_gt(env$estimates$bias[1], 0.5)
+
+  # Plots are saved as png and pdf in <report name>_plots-tables
+  out <- file.path(dir, "report_plots-tables")
+  expect_true(all(file.exists(file.path(out, c("dag-plot-1.png", "dag-plot-1.pdf")))))
+  tables <- file.path(out, c("paths-table.png", "paths-table.pdf",
+                             "paths-adjusted-table.png", "paths-adjusted-table.pdf"))
+  html <- gsub("[[:space:]]+", " ",
+               paste(readLines(file.path(dir, "report.html")), collapse = " "))
+  if (env$save_tables) {
+    expect_true(all(file.exists(tables)))
+  } else {
+    expect_false(any(file.exists(tables)))
+    expect_match(html, "tables below are not saved as png and pdf", fixed = TRUE)
+  }
 })
 
 test_that("binary_nodes and outcome_type default to a binary exposure and continuous outcome", {
@@ -328,4 +342,18 @@ test_that("the summary DAG subtitles are valid plotmath", {
   p <- ggplot2::ggplot() + ggplot2::labs(subtitle = sub)
   withr::local_pdf(NULL)  # draw on a null device, leaving no Rplots.pdf
   expect_no_error(ggplot2::ggplotGrob(p))
+})
+
+test_that("the report saves plots and gt tables in <name>_plots-tables", {
+  path <- file.path(withr::local_tempdir(), "dag1_report.Rmd")
+  suppressMessages(dag_to_report(confounder_dag, report_filename = path))
+  rmd <- readLines(path)
+  expect_true(any(rmd == 'outputs_dir <- "dag1_report_plots-tables"'))
+  expect_true(any(grepl('fig.path = paste0(outputs_dir, "/"), dev = c("png", "pdf")',
+                        rmd, fixed = TRUE)))
+  expect_true(any(grepl('save_table(dag_paths_table(dag), "paths-table")', rmd, fixed = TRUE)))
+  expect_true(any(grepl('"paths-adjusted-table")', rmd, fixed = TRUE)))
+  expect_true(any(grepl("```{r dag-plot}", rmd, fixed = TRUE)))
+  # Not <name>_files, which rmarkdown deletes after rendering
+  expect_false(any(grepl("dag1_report_files", rmd, fixed = TRUE)))
 })

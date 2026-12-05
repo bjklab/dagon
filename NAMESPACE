@@ -9,6 +9,7 @@ export(format_formula_label)
 export(format_node_label)
 export(plot_dag_custom)
 export(plot_dag_effect)
+export(save_gt_table)
 importFrom(ggplot2,
   .data,
   aes,

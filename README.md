@@ -45,6 +45,8 @@ It includes:
   DAG as a *gt* table, marking each path as open or closed either
   without adjustment or after conditioning on an adjustment set, with
   open paths highlighted
+- `save_gt_table()`, which saves a *gt* table, such as one from
+  `dag_paths_table()`, as png and as a pdf cropped to the table
 - `dag_to_report()`, which writes an R Markdown report for a DAG that
   works through all of the functions above, from drawing the DAG to
   simulating data with your path coefficients, binary nodes and outcome

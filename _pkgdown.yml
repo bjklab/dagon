@@ -24,6 +24,7 @@ reference:
       adjustment or after conditioning on an adjustment set.
     contents:
       - dag_paths_table
+      - save_gt_table
   - title: Simulate data from a DAG
     desc: >
       Write an R script that simulates synthetic data from a DAG in

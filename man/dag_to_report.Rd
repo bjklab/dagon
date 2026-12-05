@@ -104,8 +104,19 @@ exposure that section is left out.
 
 The report is written, not rendered. Render it with
 \code{rmarkdown::render()}, or open it in RStudio and knit it. When it is
-rendered, the \emph{brms} fits are saved next to it in a folder named
-\verb{<report name>_brms-fits} and reloaded on later renders (see the vignettes).
+rendered, two folders are made next to it:
+\itemize{
+\item \verb{<report name>_brms-fits}, with the \emph{brms} fits, which are reloaded on
+later renders (see the vignettes).
+\item \verb{<report name>_plots-tables}, with every plot as png and pdf (named after
+its chunk, e.g. \verb{dag-plot-1.png}, \verb{brms-plot-1.pdf}, \verb{summary-dags-1.png})
+and the \emph{gt} path tables as png and pdf, saved with \code{\link[=save_gt_table]{save_gt_table()}}
+(\code{paths-table.png}, \code{paths-adjusted-table.pdf}, ...). Saving the tables
+needs the \emph{webshot2}
+package and Chrome; without them, the tables are shown in the report but
+not saved, with a note. (rmarkdown deletes a folder named
+\verb{<report name>_files} after rendering, so that name is not used.)
+}
 }
 \examples{
 dag <- dagitty::dagitty('dag {

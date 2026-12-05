@@ -32,8 +32,18 @@
 #'
 #' The report is written, not rendered. Render it with
 #' `rmarkdown::render()`, or open it in RStudio and knit it. When it is
-#' rendered, the *brms* fits are saved next to it in a folder named
-#' `<report name>_brms-fits` and reloaded on later renders (see the vignettes).
+#' rendered, two folders are made next to it:
+#'
+#' * `<report name>_brms-fits`, with the *brms* fits, which are reloaded on
+#'   later renders (see the vignettes).
+#' * `<report name>_plots-tables`, with every plot as png and pdf (named after
+#'   its chunk, e.g. `dag-plot-1.png`, `brms-plot-1.pdf`, `summary-dags-1.png`)
+#'   and the *gt* path tables as png and pdf, saved with [save_gt_table()]
+#'   (`paths-table.png`, `paths-adjusted-table.pdf`, ...). Saving the tables
+#'   needs the *webshot2*
+#'   package and Chrome; without them, the tables are shown in the report but
+#'   not saved, with a note. (rmarkdown deletes a folder named
+#'   `<report name>_files` after rendering, so that name is not used.)
 #'
 #' @param dag A `dagitty` object, or a character string specifying a DAG in
 #'   dagitty syntax. Node positions (`pos="x,y"`) in the DAG are used when it
@@ -224,6 +234,7 @@ dag_to_report <- function(dag,
     identifiable = identifiable,
     has_latent   = length(dagitty::latents(dag)) > 0,
     fits_dir     = paste0(stem, "_brms-fits"),
+    outputs_dir  = paste0(stem, "_plots-tables"),
     include_brms = include_brms,
     brms_backend = brms_backend,
     created      = format(Sys.time(), "%Y-%m-%d %H:%M")
@@ -261,7 +272,8 @@ dag_string_code <- function(dag_text) {
 report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
                          binary_exposure, binary_outcome, linear_effect,
                          exposure, outcome, n, seed, identifiable, has_latent,
-                         fits_dir, include_brms, brms_backend, created) {
+                         fits_dir, outputs_dir, include_brms, brms_backend,
+                         created) {
 
   chunk <- function(label, code, options = "") {
     c(sprintf("```{r %s%s}", label, options), code, "```", "")
@@ -397,6 +409,25 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     "```{r setup, include = FALSE}",
     "knitr::opts_chunk$set(collapse = TRUE, comment = \"#>\",",
     "                      fig.width = 5, fig.height = 3.5, fig.align = \"center\")",
+    "",
+    "# Every plot is saved in this folder as png and pdf, named after its chunk",
+    "# (the png is the one shown in the report), and so is every gt table.",
+    "# (The folder cannot be <report name>_files: rmarkdown deletes that folder.)",
+    sprintf("outputs_dir <- \"%s\"", outputs_dir),
+    "dir.create(outputs_dir, showWarnings = FALSE)",
+    "knitr::opts_chunk$set(fig.path = paste0(outputs_dir, \"/\"), dev = c(\"png\", \"pdf\"))",
+    "",
+    "# save_gt_table() saves gt tables as png and pdf with Chrome, which needs",
+    "# the webshot2 package. Without it, tables are shown here but not saved.",
+    "save_tables <- requireNamespace(\"webshot2\", quietly = TRUE)",
+    "save_table <- function(table, name) {",
+    "  if (save_tables) {",
+    "    tryCatch(save_gt_table(table, name, dir = outputs_dir),",
+    "             error = function(e) warning(\"Could not save \", name, \": \",",
+    "                                         conditionMessage(e), call. = FALSE))",
+    "  }",
+    "  table",
+    "}",
     if (include_brms) c(
       "# The Stan backend brms uses: \"cmdstanr\", \"stanli\" or \"rstan\"",
       sprintf("brms_backend <- \"%s\"", brms_backend),
@@ -430,6 +461,8 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     "simulating data from it, and estimating the effect of the exposure on the",
     "outcome with frequentist and Bayesian models.",
     "",
+    sprintf("Every plot is saved as png and pdf, and every *gt* table as png and pdf, in `%s/`.", outputs_dir),
+    "",
     scale_text,
     "",
     chunk("packages", c("library(dagon)", "library(dagitty)", "library(ggplot2)"),
@@ -445,13 +478,17 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     "# 2. Draw the DAG",
     "",
     if (has_latent) c("Latent (unobserved) variables are drawn as circled letters.", ""),
-    chunk("plot", "plot_dag_custom(dag)"),
+    chunk("dag-plot", "plot_dag_custom(dag)"),
     "# 3. Open and closed paths",
     "",
     "Without adjustment, every causal path and every backdoor path that does",
     "not pass through a collider is open.",
     "",
-    chunk("paths", "dag_paths_table(dag)"),
+    chunk("tables-skipped", c(
+      "cat(\"The *gt* tables below are not saved as png and pdf: that needs the\",",
+      "    \"webshot2 package (`install.packages(\\\"webshot2\\\")`) and Chrome.\")"
+    ), ", eval = !save_tables, echo = FALSE, results = \"asis\""),
+    chunk("paths", "save_table(dag_paths_table(dag), \"paths-table\")"),
     identifiable_text,
     "",
     chunk("adjustment-set", c(
@@ -460,7 +497,8 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
       "adj_vars <- if (length(adj_sets) > 0) as.character(unlist(adj_sets[[1]])) else character(0)",
       "adj_vars"
     )),
-    chunk("paths-adjusted", "dag_paths_table(dag, adjusted = TRUE)"),
+    chunk("paths-adjusted",
+          "save_table(dag_paths_table(dag, adjusted = TRUE), \"paths-adjusted-table\")"),
     "# 4. Simulate data",
     "",
     "`dag_to_sim_script()` writes an R script that simulates data in topological",
