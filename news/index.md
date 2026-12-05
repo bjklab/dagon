@@ -1,5 +1,19 @@
 # Changelog
 
+## dagon 0.2.2
+
+### Minor improvements
+
+- [`format_node_label()`](https://bjklab.github.io/dagon/reference/format_node_label.md)
+  now joins several subscripts with a bare comma, so `M_p_t` is drawn as
+  M with subscript p,t and no space after the comma (`M[p*","*t]`, was
+  `M[list(p, t)]`). This changes node labels in
+  [`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md)
+  and
+  [`plot_dag_effect()`](https://bjklab.github.io/dagon/reference/plot_dag_effect.md)
+  and the formula labels from
+  [`format_formula_label()`](https://bjklab.github.io/dagon/reference/format_node_label.md).
+
 ## dagon 0.2.1
 
 ### Minor improvements

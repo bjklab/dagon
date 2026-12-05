@@ -45,12 +45,12 @@ models in a plot legend, e.g.
 The naming conventions are:
 
 - **Subscripts.** Each underscore starts a subscript: `X_t` becomes
-  \\X_t\\ (`X[t]`), and `M_p_t` becomes \\M\_{p,t}\\ (`M[list(p, t)]`).
-  Any number of subscripts can be given.
+  \\X_t\\ (`X[t]`), and `M_p_t` becomes \\M\_{p,t}\\ (`M[p*","*t]`),
+  with no space after the comma. Any number of subscripts can be given.
 
 - **Offsets.** A subscript that ends in `p` or `m` followed by digits,
   after at least one other character, adds or subtracts that number:
-  `M_p_tp1` becomes \\M\_{p,t+1}\\ (`M[list(p, t + "1")]`) and `Y_tm2`
+  `M_p_tp1` becomes \\M\_{p,t+1}\\ (`M[p*","*t+"1"]`) and `Y_tm2`
   becomes \\Y\_{t-2}\\ (`Y[t - "2"]`).
 
 - **Greek letters.** The name of a Greek letter is drawn as that letter,
@@ -76,8 +76,8 @@ whose `node_labels` argument uses these labels.
 
 ``` r
 format_node_label(c("X", "M_p_t", "M_p_tp1", "Y_tm1", "mu_p_t", "Sigma"))
-#> [1] "X"                   "M[list(p, t)]"       "M[list(p, t+\"1\")]"
-#> [4] "Y[t-\"1\"]"          "mu[list(p, t)]"      "Sigma"              
+#> [1] "X"                  "M[p*\",\"*t]"       "M[p*\",\"*t+\"1\"]"
+#> [4] "Y[t-\"1\"]"         "mu[p*\",\"*t]"      "Sigma"             
 
 # Use the labels in any ggplot2 plot
 library(ggplot2)
@@ -88,7 +88,7 @@ ggplot(nodes, aes(x, y, label = format_node_label(name))) +
 
 
 format_formula_label("Y_t ~ X_t + M_p_tm1")
-#> [1] "Y[t] %~% X[t] + M[list(p, t - \"1\")]"
+#> [1] "Y[t] %~% X[t] + M[p * \",\" * t - \"1\"]"
 format_formula_label(Y ~ X + Z)
 #> [1] "Y %~% X + Z"
 ```

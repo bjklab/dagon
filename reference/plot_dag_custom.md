@@ -66,7 +66,7 @@ plot_dag_custom(
 
   - A named character vector of
     [plotmath](https://rdrr.io/r/grDevices/plotmath.html) expressions,
-    such as `c(M_p_t = "M[list(p, t)]", Y = "bar(Y)")`, for the nodes it
+    such as `c(M_p_t = "M[p*','*t]", Y = "bar(Y)")`, for the nodes it
     names; other nodes are formatted as with `TRUE`.
 
   A label that is not a valid plotmath expression is drawn as plain
