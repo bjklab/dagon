@@ -21,6 +21,8 @@ adjustment or after conditioning on an adjustment set.
 
 - [`dag_paths_table()`](https://bjklab.github.io/dagon/reference/dag_paths_table.md)
   : Tabulate Open and Closed Paths in a DAG as a 'gt' Table
+- [`save_gt_table()`](https://bjklab.github.io/dagon/reference/save_gt_table.md)
+  : Save a gt table as png and pdf
 
 ## Simulate data from a DAG
 

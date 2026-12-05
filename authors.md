@@ -10,12 +10,12 @@ Source:
 [`DESCRIPTION`](https://github.com/bjklab/dagon/blob/main/DESCRIPTION)
 
 Kelly B (2026). *dagon: Plotting and Simulating Data from Causal DAGs*.
-R package version 0.1.9, <https://bjklab.github.io/dagon/>.
+R package version 0.2.0, <https://bjklab.github.io/dagon/>.
 
     @Manual{,
       title = {dagon: Plotting and Simulating Data from Causal DAGs},
       author = {Brendan J. Kelly},
       year = {2026},
-      note = {R package version 0.1.9},
+      note = {R package version 0.2.0},
       url = {https://bjklab.github.io/dagon/},
     }

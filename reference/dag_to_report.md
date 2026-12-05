@@ -146,9 +146,22 @@ continuous exposure that section is left out.
 
 The report is written, not rendered. Render it with
 [`rmarkdown::render()`](https://pkgs.rstudio.com/rmarkdown/reference/render.html),
-or open it in RStudio and knit it. When it is rendered, the *brms* fits
-are saved next to it in a folder named `<report name>_brms-fits` and
-reloaded on later renders (see the vignettes).
+or open it in RStudio and knit it. When it is rendered, two folders are
+made next to it:
+
+- `<report name>_brms-fits`, with the *brms* fits, which are reloaded on
+  later renders (see the vignettes).
+
+- `<report name>_plots-tables`, with every plot as png and pdf (named
+  after its chunk, e.g. `dag-plot-1.png`, `brms-plot-1.pdf`,
+  `summary-dags-1.png`) and the *gt* path tables as png and pdf, saved
+  with
+  [`save_gt_table()`](https://bjklab.github.io/dagon/reference/save_gt_table.md)
+  (`paths-table.png`, `paths-adjusted-table.pdf`, ...). Saving the
+  tables needs the *webshot2* package and Chrome; without them, the
+  tables are shown in the report but not saved, with a note. (rmarkdown
+  deletes a folder named `<report name>_files` after rendering, so that
+  name is not used.)
 
 ## References
 
@@ -173,11 +186,11 @@ dag <- dagitty::dagitty('dag {
 path <- dag_to_report(dag,
                       coefficients = list(b_X_Y = 0.5, "Z -> X" = 2),
                       report_filename = file.path(tempdir(), "confounder.Rmd"))
-#> Report written to /tmp/RtmpjgQVea/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmpjgQVea/confounder.Rmd").
+#> Report written to /tmp/Rtmp1z4xxh/confounder.Rmd. Render it with rmarkdown::render("/tmp/Rtmp1z4xxh/confounder.Rmd").
 cat(readLines(path, n = 20), sep = "\n")
 #> ---
 #> title: "DAG report: effect of X on Y"
-#> date: "2026-12-05 05:03"
+#> date: "2026-12-05 05:26"
 #> output:
 #>   html_document:
 #>     toc: true
@@ -189,18 +202,18 @@ cat(readLines(path, n = 20), sep = "\n")
 #> ```{r setup, include = FALSE}
 #> knitr::opts_chunk$set(collapse = TRUE, comment = "#>",
 #>                       fig.width = 5, fig.height = 3.5, fig.align = "center")
-#> # The Stan backend brms uses: "cmdstanr", "stanli" or "rstan"
-#> brms_backend <- "cmdstanr"
 #> 
-#> # The Bayesian section needs brms and the backend's package (for cmdstanr,
-#> # CmdStan too; for stanli, brms 2.24.0 or later). Without them, it is
-#> # skipped with a note.
+#> # Every plot is saved in this folder as png and pdf, named after its chunk
+#> # (the png is the one shown in the report), and so is every gt table.
+#> # (The folder cannot be <report name>_files: rmarkdown deletes that folder.)
+#> outputs_dir <- "confounder_plots-tables"
+#> dir.create(outputs_dir, showWarnings = FALSE)
 
 # A binary outcome, and a binary confounder as well as a binary exposure
 path2 <- dag_to_report(dag, binary_nodes = c("X", "Z"),
                        outcome_type = "binary",
                        report_filename = file.path(tempdir(), "binary.Rmd"))
-#> Report written to /tmp/RtmpjgQVea/binary.Rmd. Render it with rmarkdown::render("/tmp/RtmpjgQVea/binary.Rmd").
+#> Report written to /tmp/Rtmp1z4xxh/binary.Rmd. Render it with rmarkdown::render("/tmp/Rtmp1z4xxh/binary.Rmd").
 
 if (FALSE) { # \dontrun{
 # Default file name, dag_<date>_<time>.Rmd, in the working directory

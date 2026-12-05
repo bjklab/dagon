@@ -1,5 +1,30 @@
 # Changelog
 
+## dagon 0.2.0
+
+### New features
+
+- Rendering a
+  [`dag_to_report()`](https://bjklab.github.io/dagon/reference/dag_to_report.md)
+  report now also makes a folder named `<report name>_plots-tables` next
+  to it, beside the `<report name>_brms-fits` folder. It holds every
+  plot as png and pdf, named after its chunk (e.g. `dag-plot-1.png`,
+  `brms-plot-1.pdf`, `summary-dags-1.png`), and the *gt* path tables as
+  png and pdf (`paths-table.png`, `paths-adjusted-table.pdf`). Saving
+  the tables needs the *webshot2* package and Chrome; without *webshot2*
+  the tables are shown but not saved, with a note in the report.
+
+- [`save_gt_table()`](https://bjklab.github.io/dagon/reference/save_gt_table.md)
+  saves a *gt* table, such as one from
+  [`dag_paths_table()`](https://bjklab.github.io/dagon/reference/dag_paths_table.md),
+  as png and pdf. The pdf is printed by Chrome on a page cropped to the
+  table ([`gt::gtsave()`](https://gt.rstudio.com/reference/gtsave.html)
+  prints it at the top of a full letter page). It needs *webshot2* and
+  Chrome; *webshot2* and *chromote* are new suggested packages. The
+  folder is not named `<report name>_files`, because rmarkdown deletes
+  that folder after rendering. The chunk that draws the DAG is now
+  labelled `dag-plot` (it was `plot`).
+
 ## dagon 0.1.9
 
 ### Minor improvements
