@@ -15,7 +15,7 @@ decoration are removed, leaving a blank white background."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.7</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -60,7 +60,15 @@ decoration are removed, leaving a blank white background.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">plot_dag_custom</span><span class="op">(</span><span class="va">dag</span>, layout <span class="op">=</span> <span class="st">"auto"</span>, node_size <span class="op">=</span> <span class="fl">9</span>, text_size <span class="op">=</span> <span class="fl">4.5</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">plot_dag_custom</span><span class="op">(</span></span>
+<span>  <span class="va">dag</span>,</span>
+<span>  layout <span class="op">=</span> <span class="st">"auto"</span>,</span>
+<span>  node_size <span class="op">=</span> <span class="fl">9</span>,</span>
+<span>  text_size <span class="op">=</span> <span class="fl">4.5</span>,</span>
+<span>  node_labels <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  edge_values <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  edge_max <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -86,6 +94,40 @@ nodes.</p></dd>
 
 <dt id="arg-text-size">text_size<a class="anchor" aria-label="anchor" href="#arg-text-size"></a></dt>
 <dd><p>Numeric. Font size for node labels.</p></dd>
+
+
+<dt id="arg-node-labels">node_labels<a class="anchor" aria-label="anchor" href="#arg-node-labels"></a></dt>
+<dd><p>How to label the nodes:</p><ul><li><p><code>TRUE</code> (the default): node names are formatted with
+<code><a href="format_node_label.html">format_node_label()</a></code>, so underscores become subscripts
+(<code>M_p_t</code> is drawn as \(M_{p,t}\)), a trailing <code>p1</code> or <code>m1</code> in a
+subscript becomes <code>+1</code> or <code>-1</code> (<code>M_p_tp1</code> is drawn as
+\(M_{p,t+1}\)), and Greek letter names are drawn as Greek letters
+(<code>mu_p_t</code> is drawn as \(\mu_{p,t}\)). Labels set with the <code>labels</code>
+argument of <code><a href="https://r-causal.github.io/ggdag/reference/dagify.html" class="external-link">ggdag::dagify()</a></code> are used instead for the nodes they
+name, read as plotmath.</p></li>
+<li><p><code>FALSE</code>: node names are drawn as they are written.</p></li>
+<li><p>A named character vector of <a href="https://rdrr.io/r/grDevices/plotmath.html" class="external-link">plotmath</a>
+expressions, such as <code>c(M_p_t = "M[list(p, t)]", Y = "bar(Y)")</code>, for
+the nodes it names; other nodes are formatted as with <code>TRUE</code>.</p></li>
+</ul><p>A label that is not a valid plotmath expression is drawn as plain text.</p></dd>
+
+
+<dt id="arg-edge-values">edge_values<a class="anchor" aria-label="anchor" href="#arg-edge-values"></a></dt>
+<dd><p>Optional named numeric vector of values for some
+edges, such as effects or path coefficients. Names are paths
+(<code>"X -&gt; Y"</code>) or coefficient names (<code>b_X_Y</code>), as in the <code>coefficients</code>
+argument of <code><a href="dag_to_sim_script.html">dag_to_sim_script()</a></code>. Each named edge is drawn blue if its
+value is positive and red if it is negative, with a width that grows
+with the size of the value; the other edges are drawn thin and grey. With
+the default <code>NULL</code>, all edges are drawn black. <code><a href="plot_dag_effect.html">plot_dag_effect()</a></code> uses
+this to draw an effect on the causal paths from an exposure to an
+outcome.</p></dd>
+
+
+<dt id="arg-edge-max">edge_max<a class="anchor" aria-label="anchor" href="#arg-edge-max"></a></dt>
+<dd><p>The size of value drawn with the widest edge. Defaults to
+the largest absolute value in <code>edge_values</code>. Give the same <code>edge_max</code> to
+several plots to draw their edges on the same scale.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -152,6 +194,32 @@ Companion R package 'rethinking': <a href="https://github.com/rmcelreath/rethink
 <span class="r-in"><span><span class="co"># which are drawn as circled letters</span></span></span>
 <span class="r-in"><span><span class="fu">plot_dag_custom</span><span class="op">(</span><span class="va">m_bias_dag</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plot_dag_custom-6.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Subscripts, time offsets and Greek letters in node names</span></span></span>
+<span class="r-in"><span><span class="va">panel_dag</span> <span class="op">&lt;-</span> <span class="fu">dagitty</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/dagitty/man/dagitty.html" class="external-link">dagitty</a></span><span class="op">(</span><span class="st">'dag {</span></span></span>
+<span class="r-in"><span><span class="st">  X_p_t [exposure, pos="0,0"]</span></span></span>
+<span class="r-in"><span><span class="st">  mu_p [latent, pos="1,1"]</span></span></span>
+<span class="r-in"><span><span class="st">  M_p_tp1 [pos="1,0"]</span></span></span>
+<span class="r-in"><span><span class="st">  Y_p_tp2 [outcome, pos="2,0"]</span></span></span>
+<span class="r-in"><span><span class="st">  X_p_t -&gt; M_p_tp1 -&gt; Y_p_tp2</span></span></span>
+<span class="r-in"><span><span class="st">  mu_p -&gt; X_p_t</span></span></span>
+<span class="r-in"><span><span class="st">  mu_p -&gt; Y_p_tp2</span></span></span>
+<span class="r-in"><span><span class="st">}'</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">plot_dag_custom</span><span class="op">(</span><span class="va">panel_dag</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plot_dag_custom-7.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Custom plotmath labels for some nodes</span></span></span>
+<span class="r-in"><span><span class="fu">plot_dag_custom</span><span class="op">(</span><span class="va">panel_dag</span>, node_labels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>mu_p <span class="op">=</span> <span class="st">"bar(mu)[p]"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plot_dag_custom-8.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Node names exactly as written</span></span></span>
+<span class="r-in"><span><span class="fu">plot_dag_custom</span><span class="op">(</span><span class="va">panel_dag</span>, node_labels <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plot_dag_custom-9.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Edges coloured and sized by path coefficients</span></span></span>
+<span class="r-in"><span><span class="fu">plot_dag_custom</span><span class="op">(</span><span class="va">mediator_dag</span>,</span></span>
+<span class="r-in"><span>                edge_values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X -&gt; M"</span> <span class="op">=</span> <span class="fl">0.5</span>, <span class="st">"M -&gt; Y"</span> <span class="op">=</span> <span class="fl">2</span>, <span class="st">"X -&gt; Y"</span> <span class="op">=</span> <span class="op">-</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plot_dag_custom-10.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

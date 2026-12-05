@@ -435,7 +435,7 @@ aggregate(ate ~ model, data = ate_draws,
 ``` r
 
 ggplot(ate_draws, aes(x = ate, colour = model)) +
-  geom_density(linewidth = 1, key_glyph = "path") +
+  geom_density(linewidth = 1, key_glyph = "path", outline.type = "upper", trim = TRUE) +
   geom_vline(xintercept = c(1, 2, 3), linetype = "dashed") +
   labs(x = "Posterior effect of X on Y", y = "Density", colour = NULL) +
   theme_minimal() +

@@ -3,10 +3,16 @@
 ## Draw a DAG
 
 Plot a DAG with observed variables as plain letters and latent variables
-as circled letters.
+as circled letters, with node names drawn with subscripts and Greek
+letters.
 
 - [`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md)
   : Plot DAG with Observed Letters and Circled Latent Nodes
+- [`plot_dag_effect()`](https://bjklab.github.io/dagon/reference/plot_dag_effect.md)
+  : Plot a DAG with an effect drawn on its causal paths
+- [`format_node_label()`](https://bjklab.github.io/dagon/reference/format_node_label.md)
+  [`format_formula_label()`](https://bjklab.github.io/dagon/reference/format_node_label.md)
+  : Format DAG node names as plotmath labels
 
 ## Find open and closed paths
 

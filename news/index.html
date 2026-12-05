@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.7</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,22 @@
       <small>Source: <a href="https://github.com/bjklab/dagon/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.1.7" id="dagon-017">dagon 0.1.7<a class="anchor" aria-label="anchor" href="#dagon-017"></a></h2>
+<div class="section level3">
+<h3 id="new-features-0-1-7">New features<a class="anchor" aria-label="anchor" href="#new-features-0-1-7"></a></h3>
+<ul><li><p><code><a href="../reference/format_node_label.html">format_node_label()</a></code> turns node names into plotmath labels. Each underscore starts a subscript, so <code>M_p_t</code> is drawn as M with subscripts p and t (<code>M[list(p, t)]</code>). A subscript ending in <code>p</code> or <code>m</code> and a number, after another character, adds or subtracts that number, so <code>M_p_tp1</code> is drawn as <code>M[list(p, t+1)]</code> and <code>Y_tm1</code> as <code>Y[t-1]</code>. Greek letter names are drawn as Greek letters, so <code>mu_p_t</code> is drawn as <code>mu[list(p, t)]</code>. <code><a href="../reference/format_node_label.html">format_formula_label()</a></code> does the same for the variables in a model formula, for plot legends.</p></li>
+<li><p><code><a href="../reference/plot_dag_custom.html">plot_dag_custom()</a></code> has a new <code>node_labels</code> argument. By default (<code>TRUE</code>) node names are formatted with <code><a href="../reference/format_node_label.html">format_node_label()</a></code>, and labels set with the <code>labels</code> argument of <code><a href="https://r-causal.github.io/ggdag/reference/dagify.html" class="external-link">ggdag::dagify()</a></code> are used for the nodes they name. <code>FALSE</code> draws names as written, and a named character vector gives plotmath labels for chosen nodes. Names without underscores or Greek letters, such as <code>X</code> or <code>M1</code>, are drawn as before.</p></li>
+<li><p><code><a href="../reference/plot_dag_effect.html">plot_dag_effect()</a></code> draws a DAG with an effect of the exposure on the outcome, such as a true effect or an estimate, on the edges of every causal path between them: blue for a positive effect, red for a negative one, and wider for a larger one. Its <code>edge_max</code> argument puts several plots on the same scale. Other edges are drawn thin and grey.</p></li>
+<li><p><code><a href="../reference/plot_dag_custom.html">plot_dag_custom()</a></code> has new <code>edge_values</code> and <code>edge_max</code> arguments to colour and size chosen edges by a value, such as a path coefficient. Edges are named as in the <code>coefficients</code> argument of <code><a href="../reference/dag_to_sim_script.html">dag_to_sim_script()</a></code>.</p></li>
+<li><p>The Summary of <code><a href="../reference/dag_to_report.html">dag_to_report()</a></code> reports ends with a figure of three DAGs, one above the other, drawn with <code><a href="../reference/plot_dag_effect.html">plot_dag_effect()</a></code> on a common scale: the simulated true effect, and the unadjusted and adjusted Bayesian G-computation estimates (posterior medians), with each model’s formula in its subtitle. It needs <em>brms</em> and <em>patchwork</em>, and is skipped with a note if <em>patchwork</em> is not installed. <em>patchwork</em> is a new suggested package, and <em>ggraph</em> (already used by <em>ggdag</em>) is a new import.</p></li>
+<li><p>The posterior plot in <code><a href="../reference/dag_to_report.html">dag_to_report()</a></code> reports draws each model’s formula in its legend with <code><a href="../reference/format_node_label.html">format_formula_label()</a></code>, and the exposure and outcome in its x-axis title with <code><a href="../reference/format_node_label.html">format_node_label()</a></code>.</p></li>
+</ul></div>
+<div class="section level3">
+<h3 id="minor-improvements-0-1-7">Minor improvements<a class="anchor" aria-label="anchor" href="#minor-improvements-0-1-7"></a></h3>
+<ul><li>The posterior density curves in the vignettes and in <code><a href="../reference/dag_to_report.html">dag_to_report()</a></code> reports are drawn only over each model’s own posterior draws (<code>trim = TRUE</code>), so they no longer run along the x-axis under the other models’ curves.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.6" id="dagon-016">dagon 0.1.6<a class="anchor" aria-label="anchor" href="#dagon-016"></a></h2>
 <div class="section level3">

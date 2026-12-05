@@ -9,7 +9,15 @@ decoration are removed, leaving a blank white background.
 ## Usage
 
 ``` r
-plot_dag_custom(dag, layout = "auto", node_size = 9, text_size = 4.5)
+plot_dag_custom(
+  dag,
+  layout = "auto",
+  node_size = 9,
+  text_size = 4.5,
+  node_labels = TRUE,
+  edge_values = NULL,
+  edge_max = NULL
+)
 ```
 
 ## Arguments
@@ -35,6 +43,50 @@ plot_dag_custom(dag, layout = "auto", node_size = 9, text_size = 4.5)
 - text_size:
 
   Numeric. Font size for node labels.
+
+- node_labels:
+
+  How to label the nodes:
+
+  - `TRUE` (the default): node names are formatted with
+    [`format_node_label()`](https://bjklab.github.io/dagon/reference/format_node_label.md),
+    so underscores become subscripts (`M_p_t` is drawn as \\M\_{p,t}\\),
+    a trailing `p1` or `m1` in a subscript becomes `+1` or `-1`
+    (`M_p_tp1` is drawn as \\M\_{p,t+1}\\), and Greek letter names are
+    drawn as Greek letters (`mu_p_t` is drawn as \\\mu\_{p,t}\\). Labels
+    set with the `labels` argument of
+    [`ggdag::dagify()`](https://r-causal.github.io/ggdag/reference/dagify.html)
+    are used instead for the nodes they name, read as plotmath.
+
+  - `FALSE`: node names are drawn as they are written.
+
+  - A named character vector of
+    [plotmath](https://rdrr.io/r/grDevices/plotmath.html) expressions,
+    such as `c(M_p_t = "M[list(p, t)]", Y = "bar(Y)")`, for the nodes it
+    names; other nodes are formatted as with `TRUE`.
+
+  A label that is not a valid plotmath expression is drawn as plain
+  text.
+
+- edge_values:
+
+  Optional named numeric vector of values for some edges, such as
+  effects or path coefficients. Names are paths (`"X -> Y"`) or
+  coefficient names (`b_X_Y`), as in the `coefficients` argument of
+  [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md).
+  Each named edge is drawn blue if its value is positive and red if it
+  is negative, with a width that grows with the size of the value; the
+  other edges are drawn thin and grey. With the default `NULL`, all
+  edges are drawn black.
+  [`plot_dag_effect()`](https://bjklab.github.io/dagon/reference/plot_dag_effect.md)
+  uses this to draw an effect on the causal paths from an exposure to an
+  outcome.
+
+- edge_max:
+
+  The size of value drawn with the widest edge. Defaults to the largest
+  absolute value in `edge_values`. Give the same `edge_max` to several
+  plots to draw their edges on the same scale.
 
 ## Value
 
@@ -100,5 +152,31 @@ plot_dag_custom(collider_dag)
 # M-bias: M is a collider between unobserved causes of X (U1) and of Y (U2),
 # which are drawn as circled letters
 plot_dag_custom(m_bias_dag)
+
+
+# Subscripts, time offsets and Greek letters in node names
+panel_dag <- dagitty::dagitty('dag {
+  X_p_t [exposure, pos="0,0"]
+  mu_p [latent, pos="1,1"]
+  M_p_tp1 [pos="1,0"]
+  Y_p_tp2 [outcome, pos="2,0"]
+  X_p_t -> M_p_tp1 -> Y_p_tp2
+  mu_p -> X_p_t
+  mu_p -> Y_p_tp2
+}')
+plot_dag_custom(panel_dag)
+
+
+# Custom plotmath labels for some nodes
+plot_dag_custom(panel_dag, node_labels = c(mu_p = "bar(mu)[p]"))
+
+
+# Node names exactly as written
+plot_dag_custom(panel_dag, node_labels = FALSE)
+
+
+# Edges coloured and sized by path coefficients
+plot_dag_custom(mediator_dag,
+                edge_values = c("X -> M" = 0.5, "M -> Y" = 2, "X -> Y" = -1))
 
 ```

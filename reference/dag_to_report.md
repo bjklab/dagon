@@ -173,11 +173,11 @@ dag <- dagitty::dagitty('dag {
 path <- dag_to_report(dag,
                       coefficients = list(b_X_Y = 0.5, "Z -> X" = 2),
                       report_filename = file.path(tempdir(), "confounder.Rmd"))
-#> Report written to /tmp/RtmpVYhtlu/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmpVYhtlu/confounder.Rmd").
+#> Report written to /tmp/RtmpPBgwLl/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmpPBgwLl/confounder.Rmd").
 cat(readLines(path, n = 20), sep = "\n")
 #> ---
 #> title: "DAG report: effect of X on Y"
-#> date: "2026-12-04 06:06"
+#> date: "2026-12-05 04:22"
 #> output:
 #>   html_document:
 #>     toc: true
@@ -200,7 +200,7 @@ cat(readLines(path, n = 20), sep = "\n")
 path2 <- dag_to_report(dag, binary_nodes = c("X", "Z"),
                        outcome_type = "binary",
                        report_filename = file.path(tempdir(), "binary.Rmd"))
-#> Report written to /tmp/RtmpVYhtlu/binary.Rmd. Render it with rmarkdown::render("/tmp/RtmpVYhtlu/binary.Rmd").
+#> Report written to /tmp/RtmpPBgwLl/binary.Rmd. Render it with rmarkdown::render("/tmp/RtmpPBgwLl/binary.Rmd").
 
 if (FALSE) { # \dontrun{
 # Default file name, dag_<date>_<time>.Rmd, in the working directory

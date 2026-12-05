@@ -16,7 +16,21 @@ It includes:
 - [`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md),
   which plots a DAG with observed variables as plain letters and
   unobserved (latent) variables as circled letters, on a blank white
-  background
+  background, with node names such as `M_p_tp1` or `mu_p` drawn with
+  subscripts and Greek letters
+- [`plot_dag_effect()`](https://bjklab.github.io/dagon/reference/plot_dag_effect.md),
+  which draws a DAG with an effect of the exposure on the outcome on the
+  edges of its causal paths: blue for positive, red for negative, and
+  wider for larger effects
+  ([`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md)
+  can do the same for any edges with its `edge_values` argument)
+- [`format_node_label()`](https://bjklab.github.io/dagon/reference/format_node_label.md)
+  and
+  [`format_formula_label()`](https://bjklab.github.io/dagon/reference/format_node_label.md),
+  which turn node names and model formulas into plotmath labels:
+  underscores become subscripts (`M_p_t` is drawn as M_(p,t)), a
+  trailing `p1` or `m1` in a subscript becomes +1 or −1 (`M_p_tp1` is
+  drawn as M_(p,t+1)), and Greek letter names become Greek letters
 - [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md),
   which writes an executable R script that simulates synthetic data from
   a DAG in topological order, with named path coefficients (1 by
@@ -399,10 +413,16 @@ head(d)
 ## Draw a DAG
 
 Plot a DAG with observed variables as plain letters and latent variables
-as circled letters.
+as circled letters, with node names drawn with subscripts and Greek
+letters.
 
 - [`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md)
   : Plot DAG with Observed Letters and Circled Latent Nodes
+- [`plot_dag_effect()`](https://bjklab.github.io/dagon/reference/plot_dag_effect.md)
+  : Plot a DAG with an effect drawn on its causal paths
+- [`format_node_label()`](https://bjklab.github.io/dagon/reference/format_node_label.md)
+  [`format_formula_label()`](https://bjklab.github.io/dagon/reference/format_node_label.md)
+  : Format DAG node names as plotmath labels
 
 ## Find open and closed paths
 
