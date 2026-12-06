@@ -10,7 +10,8 @@ dag_paths_table(
   to = NULL,
   adjusted = FALSE,
   adjustment_set = NULL,
-  path_label = NULL
+  path_label = NULL,
+  node_labels = TRUE
 )
 }
 \arguments{
@@ -36,6 +37,15 @@ only when \code{adjusted = TRUE}; supplying it sets \code{adjusted = TRUE}. If
 
 \item{path_label}{Column label for the paths column, which may use Markdown.
 If \code{NULL}, it is \code{"Paths <from> -> <to>"}.}
+
+\item{node_labels}{Logical. If \code{TRUE} (the default), node names in the
+paths, the default column label and the source note are formatted with
+\code{\link[=format_node_html]{format_node_html()}}, the HTML version of the labels that
+\code{\link[=plot_dag_custom]{plot_dag_custom()}} draws: \code{M_p_tp1} is shown as M with the subscript
+p,t+1 and \code{mu} as the Greek letter, and the arrows in paths are drawn as
+arrows. The formatting shows in HTML output, such as the
+RStudio viewer, R Markdown reports and \code{\link[=save_gt_table]{save_gt_table()}}. If \code{FALSE},
+node names are shown as they are written in the DAG.}
 }
 \value{
 A \code{gt_tbl} object with columns \code{paths} and \code{open} (labelled

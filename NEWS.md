@@ -1,3 +1,20 @@
+# dagon 0.2.3
+
+## New features
+
+* `dag_paths_table()` has a new `node_labels` argument, `TRUE` by default,
+  which formats node names in the paths, the default column label and the
+  source note as `plot_dag_custom()` does: underscores become subscripts
+  (`M_p_tp1` is shown as M with the subscript p,t+1) and Greek letter
+  names become Greek letters. The edges in paths are drawn as arrows. The
+  table's data keep the paths as dagitty writes them. Use
+  `node_labels = FALSE` for the plain names. The formatting is HTML, so it
+  shows in the RStudio viewer, R Markdown reports and `save_gt_table()`
+  files.
+
+* `format_node_html()` makes the labels of `format_node_label()` as HTML
+  rather than plotmath, for tables.
+
 # dagon 0.2.2
 
 ## Minor improvements

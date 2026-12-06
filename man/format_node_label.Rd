@@ -3,11 +3,14 @@
 \name{format_node_label}
 \alias{format_node_label}
 \alias{format_formula_label}
+\alias{format_node_html}
 \title{Format DAG node names as plotmath labels}
 \usage{
 format_node_label(x)
 
 format_formula_label(formula)
+
+format_node_html(x)
 }
 \arguments{
 \item{x}{A character vector of node names.}
@@ -26,6 +29,13 @@ expressions, one per formula, with each variable formatted by
 \code{format_node_label()} and \code{~} drawn as a tilde. Use it to label the
 models in a plot legend, e.g.
 \code{scale_colour_discrete(labels = function(x) parse(text = format_formula_label(x)))}.
+
+\code{format_node_html()} returns a character vector of HTML, the same
+length as \code{x}, following the same conventions: subscripts in \verb{<sub>}
+tags (\code{M_p_tp1} becomes \verb{M<sub>p,t+1</sub>}) and Greek letter names as
+Greek letters. \code{\link[=dag_paths_table]{dag_paths_table()}} uses it to format the node names in
+its \emph{gt} tables. Text that is not part of the conventions is escaped,
+so the result is safe to pass to \code{\link[gt:html]{gt::html()}}.
 }
 \description{
 Turns node names written with underscore subscripts into
@@ -71,6 +81,7 @@ ggplot(nodes, aes(x, y, label = format_node_label(name))) +
 
 format_formula_label("Y_t ~ X_t + M_p_tm1")
 format_formula_label(Y ~ X + Z)
+format_node_html(c("X", "M_p_tp1", "mu_p_t"))
 }
 \seealso{
 \code{\link[=plot_dag_custom]{plot_dag_custom()}}, whose \code{node_labels} argument uses these

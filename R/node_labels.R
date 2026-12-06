@@ -172,3 +172,71 @@ is_single_expression <- function(text) {
 plotmath_text <- function(text) {
   paste(deparse(text), collapse = "")
 }
+
+#' @rdname format_node_label
+#'
+#' @return `format_node_html()` returns a character vector of HTML, the same
+#'   length as `x`, following the same conventions: subscripts in `<sub>`
+#'   tags (`M_p_tp1` becomes `M<sub>p,t+1</sub>`) and Greek letter names as
+#'   Greek letters. [dag_paths_table()] uses it to format the node names in
+#'   its *gt* tables. Text that is not part of the conventions is escaped,
+#'   so the result is safe to pass to [gt::html()].
+#'
+#' @examples
+#' format_node_html(c("X", "M_p_tp1", "mu_p_t"))
+#' @export
+format_node_html <- function(x) {
+  if (is.factor(x)) x <- as.character(x)
+  if (!is.character(x)) {
+    stop("`x` must be a character vector of node names.", call. = FALSE)
+  }
+  out <- vapply(x, format_one_node_html, character(1), USE.NAMES = FALSE)
+  out[is.na(x)] <- NA_character_
+  out
+}
+
+format_one_node_html <- function(name) {
+  if (is.na(name)) return(NA_character_)
+  parts <- strsplit(name, "_", fixed = TRUE)[[1]]
+  if (length(parts) == 0 || any(parts == "") || endsWith(name, "_")) {
+    return(html_escape(name))
+  }
+  base <- html_token(parts[1])
+  if (length(parts) == 1) return(base)
+  subs <- vapply(parts[-1], function(sub) {
+    offset <- regmatches(sub, regexec("^(.+)([pm])([0-9]+)$", sub))[[1]]
+    if (length(offset) == 0) return(html_token(sub))
+    paste0(html_token(offset[2]), if (offset[3] == "p") "+" else "&minus;",
+           offset[4])
+  }, character(1), USE.NAMES = FALSE)
+  paste0(base, "<sub>", paste(subs, collapse = ","), "</sub>")
+}
+
+# A Greek letter name as that letter (as a numeric character reference, so
+# the HTML is plain ASCII), anything else escaped. The same letters as in
+# plotmath, including its variants theta1, phi1, sigma1, omega1 and Upsilon1.
+html_token <- function(token) {
+  code <- greek_html_codes()[token]
+  if (!is.na(code)) return(sprintf("&#%d;", code))
+  html_escape(token)
+}
+
+greek_html_codes <- function() {
+  names <- c("alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta",
+             "theta", "iota", "kappa", "lambda", "mu", "nu", "xi", "omicron",
+             "pi", "rho", "sigma", "tau", "upsilon", "phi", "chi", "psi",
+             "omega")
+  # Code points of the lower and upper case letters, skipping final sigma
+  # (962) and the unassigned 930
+  lower <- setdiff(945:969, 962)
+  upper <- setdiff(913:937, 930)
+  capitalised <- paste0(toupper(substring(names, 1, 1)), substring(names, 2))
+  c(stats::setNames(lower, names), stats::setNames(upper, capitalised),
+    theta1 = 977, phi1 = 981, sigma1 = 962, omega1 = 982, Upsilon1 = 978)
+}
+
+html_escape <- function(text) {
+  text <- gsub("&", "&amp;", text, fixed = TRUE)
+  text <- gsub("<", "&lt;", text, fixed = TRUE)
+  gsub(">", "&gt;", text, fixed = TRUE)
+}

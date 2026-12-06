@@ -1297,6 +1297,14 @@ emit_ipw_script <- function(dag,
 #'   [dagitty::adjustmentSets()] is used.
 #' @param path_label Column label for the paths column, which may use Markdown.
 #'   If `NULL`, it is `"Paths <from> -> <to>"`.
+#' @param node_labels Logical. If `TRUE` (the default), node names in the
+#'   paths, the default column label and the source note are formatted with
+#'   [format_node_html()], the HTML version of the labels that
+#'   [plot_dag_custom()] draws: `M_p_tp1` is shown as M with the subscript
+#'   p,t+1 and `mu` as the Greek letter, and the arrows in paths are drawn as
+#'   arrows. The formatting shows in HTML output, such as the
+#'   RStudio viewer, R Markdown reports and [save_gt_table()]. If `FALSE`,
+#'   node names are shown as they are written in the DAG.
 #'
 #' @references
 #' Bendixen T, Purzycki BG (2026). *The Data Analyst's Guide to Cause and
@@ -1373,13 +1381,17 @@ dag_paths_table <- function(dag,
                             to = NULL,
                             adjusted = FALSE,
                             adjustment_set = NULL,
-                            path_label = NULL) {
+                            path_label = NULL,
+                            node_labels = TRUE) {
 
   dag <- as_dagitty(dag)
   is_name <- function(x) is.character(x) && length(x) == 1 && !is.na(x) && nzchar(x)
 
   if (!is.logical(adjusted) || length(adjusted) != 1 || is.na(adjusted)) {
     stop("`adjusted` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is.logical(node_labels) || length(node_labels) != 1 || is.na(node_labels)) {
+    stop("`node_labels` must be TRUE or FALSE.", call. = FALSE)
   }
   if (!is.null(adjustment_set)) {
     if (!is.character(adjustment_set) || anyNA(adjustment_set)) {
@@ -1405,6 +1417,12 @@ dag_paths_table <- function(dag,
     stop("Not found in DAG: ", paste(missing_vars, collapse = ", "), call. = FALSE)
   }
 
+  # Node names as formatted HTML, or as written
+  list_nodes <- function(nodes) {
+    if (node_labels) nodes <- format_node_html(nodes)
+    paste(nodes, collapse = ", ")
+  }
+
   # Choose the conditioning set
   if (!adjusted) {
     z <- NULL
@@ -1412,7 +1430,7 @@ dag_paths_table <- function(dag,
   } else if (!is.null(adjustment_set)) {
     z <- unique(adjustment_set)
     note <- if (length(z) > 0) {
-      paste0("Adjusted for: ", paste(z, collapse = ", "), ".")
+      paste0("Adjusted for: ", list_nodes(z), ".")
     } else {
       "Adjusted for: (empty set)."
     }
@@ -1429,7 +1447,7 @@ dag_paths_table <- function(dag,
     } else {
       z <- adj_sets[[1]]
       note <- if (length(z) > 0) {
-        paste0("Adjusted for minimal adjustment set: ", paste(z, collapse = ", "), ".")
+        paste0("Adjusted for minimal adjustment set: ", list_nodes(z), ".")
       } else {
         "Adjusted for minimal adjustment set: (none needed)."
       }
@@ -1446,10 +1464,16 @@ dag_paths_table <- function(dag,
   )
 
   if (is.null(path_label)) {
-    path_label <- md(sprintf("Paths %s -> %s", from, to))
+    path_label <- if (node_labels) {
+      gt::html(sprintf("Paths %s &rarr; %s", format_node_html(from),
+                       format_node_html(to)))
+    } else {
+      md(sprintf("Paths %s -> %s", from, to))
+    }
   }
+  if (node_labels) note <- gt::html(note)
 
-  gt(path_df) |>
+  tbl <- gt(path_df) |>
     cols_label(paths = path_label, open = "Status") |>
     tab_style(
       style = list(cell_text(style = "italic", color = "red")),
@@ -1458,4 +1482,26 @@ dag_paths_table <- function(dag,
     ) |>
     opt_row_striping() |>
     tab_source_note(note)
+
+  # Format the paths when the table is rendered, so `_data` keeps the paths
+  # as dagitty writes them
+  if (node_labels && nrow(path_df) > 0) {
+    tbl <- gt::text_transform(tbl, cells_body(columns = "paths"),
+                              fn = format_path_html)
+  }
+  tbl
+}
+
+# A dagitty path ("X <- Z -> Y") as HTML: node names formatted with
+# format_node_html() and the edges drawn as arrows.
+format_path_html <- function(paths) {
+  arrows <- c("->" = "&rarr;", "<-" = "&larr;", "<->" = "&harr;",
+              "--" = "&mdash;")
+  vapply(paths, function(path) {
+    parts <- strsplit(path, " ", fixed = TRUE)[[1]]
+    is_edge <- parts %in% names(arrows)
+    parts[is_edge] <- arrows[parts[is_edge]]
+    parts[!is_edge] <- format_node_html(parts[!is_edge])
+    paste(parts, collapse = " ")
+  }, character(1), USE.NAMES = FALSE)
 }

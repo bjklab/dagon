@@ -26,7 +26,8 @@ It includes:
   names and model formulas into plotmath labels: underscores become
   subscripts (`M_p_t` is drawn as M<sub>p,t</sub>), a trailing `p1` or
   `m1` in a subscript becomes +1 or −1 (`M_p_tp1` is drawn as
-  M<sub>p,t+1</sub>), and Greek letter names become Greek letters
+  M<sub>p,t+1</sub>), and Greek letter names become Greek letters;
+  `format_node_html()` makes the same labels as HTML, for tables
 - `dag_to_sim_script()`, which writes an executable R script that
   simulates synthetic data from a DAG in topological order, with named
   path coefficients (1 by default, or set with a named list), Gaussian
@@ -44,7 +45,8 @@ It includes:
 - `dag_paths_table()`, which lists every path between two variables in a
   DAG as a *gt* table, marking each path as open or closed either
   without adjustment or after conditioning on an adjustment set, with
-  open paths highlighted
+  open paths highlighted and node names formatted with subscripts and
+  Greek letters (`node_labels = TRUE`)
 - `save_gt_table()`, which saves a *gt* table, such as one from
   `dag_paths_table()`, as png and as a pdf cropped to the table
 - `dag_to_report()`, which writes an R Markdown report for a DAG that

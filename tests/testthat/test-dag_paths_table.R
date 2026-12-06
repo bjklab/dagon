@@ -87,7 +87,42 @@ test_that("open paths are styled in red italics and the table renders", {
   expect_equal(nrow(styles), 2)  # two open paths
   html <- gt::as_raw_html(tbl)
   expect_match(html, "italic", fixed = TRUE)
-  expect_match(html, "Paths X -&gt; Y", fixed = TRUE)
+  expect_match(html, "Paths X &rarr; Y", fixed = TRUE)
+  # node_labels = FALSE shows the names and arrows as written
+  plain <- gt::as_raw_html(dag_paths_table(paths_dag, node_labels = FALSE))
+  expect_match(plain, "Paths X -&gt; Y", fixed = TRUE)
+  expect_match(plain, "X -&gt; M -&gt; Y", fixed = TRUE)
+  expect_false(grepl("&rarr;", plain, fixed = TRUE))
+})
+
+test_that("node_labels formats node names in the paths, label and note", {
+  dag <- "dag { X_p_t [exposure]; Y_p_tp1 [outcome]; mu_p -> X_p_t;
+                 mu_p -> Y_p_tp1; X_p_t -> Y_p_tp1 }"
+  tbl <- dag_paths_table(dag, adjusted = TRUE)
+  # The data keep the paths as dagitty writes them
+  expect_equal(status_of(tbl)[["X_p_t <- mu_p -> Y_p_tp1"]], "Closed")
+  html <- gt::as_raw_html(tbl)
+  expect_match(html, "Paths X<sub>p,t</sub> &rarr; Y<sub>p,t+1</sub>", fixed = TRUE)
+  expect_match(html, "X<sub>p,t</sub> &larr; &#956;<sub>p</sub> &rarr; Y<sub>p,t+1</sub>",
+               fixed = TRUE)
+  expect_match(html, "Adjusted for minimal adjustment set: &#956;<sub>p</sub>.",
+               fixed = TRUE)
+  # A custom path_label is kept as given
+  custom <- gt::as_raw_html(dag_paths_table(dag, path_label = "My paths"))
+  expect_match(custom, "My paths", fixed = TRUE)
+  expect_error(dag_paths_table(dag, node_labels = NA), "node_labels")
+})
+
+test_that("format_node_html follows the plotmath label conventions", {
+  expect_equal(
+    format_node_html(c("X", "M1", "X_t", "M_p_t", "M_p_tp1", "Y_tm2", "mu_p_t",
+                       "Omega", "sigma1", "X__t", "A<B")),
+    c("X", "M1", "X<sub>t</sub>", "M<sub>p,t</sub>", "M<sub>p,t+1</sub>",
+      "Y<sub>t&minus;2</sub>", "&#956;<sub>p,t</sub>", "&#937;", "&#962;",
+      "X__t", "A&lt;B"))
+  expect_true(is.na(format_node_html(NA_character_)))
+  expect_equal(format_node_html(character(0)), character(0))
+  expect_error(format_node_html(1), "character")
 })
 
 test_that("invalid arguments are rejected", {

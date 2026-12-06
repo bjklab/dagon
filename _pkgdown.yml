@@ -18,6 +18,7 @@ reference:
       - plot_dag_custom
       - plot_dag_effect
       - format_node_label
+      - format_node_html
   - title: Find open and closed paths
     desc: >
       List every path between two variables, and whether it is open without
