@@ -30,7 +30,9 @@ It includes:
   which turn node names and model formulas into plotmath labels:
   underscores become subscripts (`M_p_t` is drawn as M_(p,t)), a
   trailing `p1` or `m1` in a subscript becomes +1 or −1 (`M_p_tp1` is
-  drawn as M_(p,t+1)), and Greek letter names become Greek letters
+  drawn as M_(p,t+1)), and Greek letter names become Greek letters;
+  [`format_node_html()`](https://bjklab.github.io/dagon/reference/format_node_label.md)
+  makes the same labels as HTML, for tables
 - [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md),
   which writes an executable R script that simulates synthetic data from
   a DAG in topological order, with named path coefficients (1 by
@@ -51,7 +53,9 @@ It includes:
 - [`dag_paths_table()`](https://bjklab.github.io/dagon/reference/dag_paths_table.md),
   which lists every path between two variables in a DAG as a *gt* table,
   marking each path as open or closed either without adjustment or after
-  conditioning on an adjustment set, with open paths highlighted
+  conditioning on an adjustment set, with open paths highlighted and
+  node names formatted with subscripts and Greek letters
+  (`node_labels = TRUE`)
 - [`save_gt_table()`](https://bjklab.github.io/dagon/reference/save_gt_table.md),
   which saves a *gt* table, such as one from
   [`dag_paths_table()`](https://bjklab.github.io/dagon/reference/dag_paths_table.md),

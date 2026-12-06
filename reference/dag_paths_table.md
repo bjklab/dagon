@@ -16,7 +16,8 @@ dag_paths_table(
   to = NULL,
   adjusted = FALSE,
   adjustment_set = NULL,
-  path_label = NULL
+  path_label = NULL,
+  node_labels = TRUE
 )
 ```
 
@@ -56,6 +57,20 @@ dag_paths_table(
 
   Column label for the paths column, which may use Markdown. If `NULL`,
   it is `"Paths <from> -> <to>"`.
+
+- node_labels:
+
+  Logical. If `TRUE` (the default), node names in the paths, the default
+  column label and the source note are formatted with
+  [`format_node_html()`](https://bjklab.github.io/dagon/reference/format_node_label.md),
+  the HTML version of the labels that
+  [`plot_dag_custom()`](https://bjklab.github.io/dagon/reference/plot_dag_custom.md)
+  draws: `M_p_tp1` is shown as M with the subscript p,t+1 and `mu` as
+  the Greek letter, and the arrows in paths are drawn as arrows. The
+  formatting shows in HTML output, such as the RStudio viewer, R
+  Markdown reports and
+  [`save_gt_table()`](https://bjklab.github.io/dagon/reference/save_gt_table.md).
+  If `FALSE`, node names are shown as they are written in the DAG.
 
 ## Value
 
@@ -110,5 +125,5 @@ dag_paths_table(dag)
 
   
 
-Paths X -> Y
+Paths X → Y
 ```

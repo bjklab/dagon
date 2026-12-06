@@ -12,6 +12,7 @@ letters.
   : Plot a DAG with an effect drawn on its causal paths
 - [`format_node_label()`](https://bjklab.github.io/dagon/reference/format_node_label.md)
   [`format_formula_label()`](https://bjklab.github.io/dagon/reference/format_node_label.md)
+  [`format_node_html()`](https://bjklab.github.io/dagon/reference/format_node_label.md)
   : Format DAG node names as plotmath labels
 
 ## Find open and closed paths

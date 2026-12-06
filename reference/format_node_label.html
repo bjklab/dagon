@@ -15,7 +15,7 @@ format_formula_label() for their legends."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -62,7 +62,9 @@ and the posterior plots in <code><a href="dag_to_report.html">dag_to_report()</a
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">format_node_label</span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">format_formula_label</span><span class="op">(</span><span class="va">formula</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">format_formula_label</span><span class="op">(</span><span class="va">formula</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu">format_node_html</span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -89,6 +91,12 @@ expressions, one per formula, with each variable formatted by
 <code>format_node_label()</code> and <code>~</code> drawn as a tilde. Use it to label the
 models in a plot legend, e.g.
 <code>scale_colour_discrete(labels = function(x) parse(text = format_formula_label(x)))</code>.</p>
+<p><code>format_node_html()</code> returns a character vector of HTML, the same
+length as <code>x</code>, following the same conventions: subscripts in <code>&lt;sub&gt;</code>
+tags (<code>M_p_tp1</code> becomes <code>M&lt;sub&gt;p,t+1&lt;/sub&gt;</code>) and Greek letter names as
+Greek letters. <code><a href="dag_paths_table.html">dag_paths_table()</a></code> uses it to format the node names in
+its <em>gt</em> tables. Text that is not part of the conventions is escaped,
+so the result is safe to pass to <code><a href="https://gt.rstudio.com/reference/html.html" class="external-link">gt::html()</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -136,6 +144,8 @@ labels.</p></div>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Y[t] %~% X[t] + M[p * \",\" * t - \"1\"]"</span>
 <span class="r-in"><span><span class="fu">format_formula_label</span><span class="op">(</span><span class="va">Y</span> <span class="op">~</span> <span class="va">X</span> <span class="op">+</span> <span class="va">Z</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Y %~% X + Z"</span>
+<span class="r-in"><span><span class="fu">format_node_html</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X"</span>, <span class="st">"M_p_tp1"</span>, <span class="st">"mu_p_t"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "X"                    "M&lt;sub&gt;p,t+1&lt;/sub&gt;"    "&amp;#956;&lt;sub&gt;p,t&lt;/sub&gt;"</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

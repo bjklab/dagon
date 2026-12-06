@@ -65,10 +65,10 @@ The backdoor path `X <- U -> Y` is open, and adjusting for the observed
 dag_paths_table(mundlak_dag)
 ```
 
-| Paths X -\> Y                             | Status |
+| Paths X → Y                               | Status |
 |-------------------------------------------|--------|
-| X -\> Y                                   | Open   |
-| X \<- U -\> Y                             | Open   |
+| X → Y                                     | Open   |
+| X ← U → Y                                 | Open   |
 | Unadjusted (no variables conditioned on). |        |
 
 ``` r
@@ -76,10 +76,10 @@ dag_paths_table(mundlak_dag)
 dag_paths_table(mundlak_dag, adjustment_set = "Z")
 ```
 
-| Paths X -\> Y    | Status |
+| Paths X → Y      | Status |
 |------------------|--------|
-| X -\> Y          | Open   |
-| X \<- U -\> Y    | Open   |
+| X → Y            | Open   |
+| X ← U → Y        | Open   |
 | Adjusted for: Z. |        |
 
 `U` is latent, so no valid adjustment set exists. With
@@ -94,10 +94,10 @@ dag_paths_table(mundlak_dag, adjusted = TRUE)
 #> showing unadjusted paths.
 ```
 
-| Paths X -\> Y | Status |
+| Paths X → Y | Status |
 |----|----|
-| X -\> Y | Open |
-| X \<- U -\> Y | Open |
+| X → Y | Open |
+| X ← U → Y | Open |
 | Unadjusted: no valid adjustment set exists (the effect is not identifiable by adjustment). |  |
 
 ## 4. Simulate data

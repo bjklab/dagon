@@ -56,11 +56,11 @@ adjustment set is empty.
 dag_paths_table(mediators_dag)
 ```
 
-| Paths X -\> Y                             | Status |
+| Paths X → Y                               | Status |
 |-------------------------------------------|--------|
-| X -\> M1 -\> Y                            | Open   |
-| X -\> M2 -\> Y                            | Open   |
-| X -\> Y                                   | Open   |
+| X → M1 → Y                                | Open   |
+| X → M2 → Y                                | Open   |
+| X → Y                                     | Open   |
 | Unadjusted (no variables conditioned on). |        |
 
 ``` r
@@ -68,11 +68,11 @@ dag_paths_table(mediators_dag)
 dag_paths_table(mediators_dag, adjusted = TRUE)
 ```
 
-| Paths X -\> Y                                       | Status |
+| Paths X → Y                                         | Status |
 |-----------------------------------------------------|--------|
-| X -\> M1 -\> Y                                      | Open   |
-| X -\> M2 -\> Y                                      | Open   |
-| X -\> Y                                             | Open   |
+| X → M1 → Y                                          | Open   |
+| X → M2 → Y                                          | Open   |
+| X → Y                                               | Open   |
 | Adjusted for minimal adjustment set: (none needed). |        |
 
 Each mediator closes its own path. Adjusting for `M1` alone leaves two
@@ -83,11 +83,11 @@ causal paths open. Adjusting for both leaves only `X -> Y`.
 dag_paths_table(mediators_dag, adjustment_set = "M1")
 ```
 
-| Paths X -\> Y     | Status |
+| Paths X → Y       | Status |
 |-------------------|--------|
-| X -\> M1 -\> Y    | Closed |
-| X -\> M2 -\> Y    | Open   |
-| X -\> Y           | Open   |
+| X → M1 → Y        | Closed |
+| X → M2 → Y        | Open   |
+| X → Y             | Open   |
 | Adjusted for: M1. |        |
 
 ``` r
@@ -95,11 +95,11 @@ dag_paths_table(mediators_dag, adjustment_set = "M1")
 dag_paths_table(mediators_dag, adjustment_set = c("M1", "M2"))
 ```
 
-| Paths X -\> Y         | Status |
+| Paths X → Y           | Status |
 |-----------------------|--------|
-| X -\> M1 -\> Y        | Closed |
-| X -\> M2 -\> Y        | Closed |
-| X -\> Y               | Open   |
+| X → M1 → Y            | Closed |
+| X → M2 → Y            | Closed |
+| X → Y                 | Open   |
 | Adjusted for: M1, M2. |        |
 
 ## 4. Simulate data

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,14 @@
       <small>Source: <a href="https://github.com/bjklab/dagon/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.2.3" id="dagon-023">dagon 0.2.3<a class="anchor" aria-label="anchor" href="#dagon-023"></a></h2>
+<div class="section level3">
+<h3 id="new-features-0-2-3">New features<a class="anchor" aria-label="anchor" href="#new-features-0-2-3"></a></h3>
+<ul><li><p><code><a href="../reference/dag_paths_table.html">dag_paths_table()</a></code> has a new <code>node_labels</code> argument, <code>TRUE</code> by default, which formats node names in the paths, the default column label and the source note as <code><a href="../reference/plot_dag_custom.html">plot_dag_custom()</a></code> does: underscores become subscripts (<code>M_p_tp1</code> is shown as M with the subscript p,t+1) and Greek letter names become Greek letters. The edges in paths are drawn as arrows. The table’s data keep the paths as dagitty writes them. Use <code>node_labels = FALSE</code> for the plain names. The formatting is HTML, so it shows in the RStudio viewer, R Markdown reports and <code><a href="../reference/save_gt_table.html">save_gt_table()</a></code> files.</p></li>
+<li><p><code><a href="../reference/format_node_label.html">format_node_html()</a></code> makes the labels of <code><a href="../reference/format_node_label.html">format_node_label()</a></code> as HTML rather than plotmath, for tables.</p></li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.2" id="dagon-022">dagon 0.2.2<a class="anchor" aria-label="anchor" href="#dagon-022"></a></h2>
 <div class="section level3">

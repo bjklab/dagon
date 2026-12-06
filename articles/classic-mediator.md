@@ -56,10 +56,10 @@ are no backdoor paths, so the minimal adjustment set is empty.
 dag_paths_table(mediator_dag)
 ```
 
-| Paths X -\> Y                             | Status |
+| Paths X → Y                               | Status |
 |-------------------------------------------|--------|
-| X -\> M -\> Y                             | Open   |
-| X -\> Y                                   | Open   |
+| X → M → Y                                 | Open   |
+| X → Y                                     | Open   |
 | Unadjusted (no variables conditioned on). |        |
 
 ``` r
@@ -67,10 +67,10 @@ dag_paths_table(mediator_dag)
 dag_paths_table(mediator_dag, adjusted = TRUE)
 ```
 
-| Paths X -\> Y                                       | Status |
+| Paths X → Y                                         | Status |
 |-----------------------------------------------------|--------|
-| X -\> M -\> Y                                       | Open   |
-| X -\> Y                                             | Open   |
+| X → M → Y                                           | Open   |
+| X → Y                                               | Open   |
 | Adjusted for minimal adjustment set: (none needed). |        |
 
 Adjusting for `M` closes the indirect path `X -> M -> Y`.
@@ -80,10 +80,10 @@ Adjusting for `M` closes the indirect path `X -> M -> Y`.
 dag_paths_table(mediator_dag, adjustment_set = "M")
 ```
 
-| Paths X -\> Y    | Status |
+| Paths X → Y      | Status |
 |------------------|--------|
-| X -\> M -\> Y    | Closed |
-| X -\> Y          | Open   |
+| X → M → Y        | Closed |
+| X → Y            | Open   |
 | Adjusted for: M. |        |
 
 ## 4. Simulate data

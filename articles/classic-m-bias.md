@@ -64,10 +64,10 @@ closed at `M`.
 dag_paths_table(m_bias_dag)
 ```
 
-| Paths X -\> Y                             | Status |
+| Paths X → Y                               | Status |
 |-------------------------------------------|--------|
-| X -\> Y                                   | Open   |
-| X \<- U1 -\> M \<- U2 -\> Y               | Closed |
+| X → Y                                     | Open   |
+| X ← U1 → M ← U2 → Y                       | Closed |
 | Unadjusted (no variables conditioned on). |        |
 
 ``` r
@@ -75,10 +75,10 @@ dag_paths_table(m_bias_dag)
 dag_paths_table(m_bias_dag, adjusted = TRUE)
 ```
 
-| Paths X -\> Y                                       | Status |
+| Paths X → Y                                         | Status |
 |-----------------------------------------------------|--------|
-| X -\> Y                                             | Open   |
-| X \<- U1 -\> M \<- U2 -\> Y                         | Closed |
+| X → Y                                               | Open   |
+| X ← U1 → M ← U2 → Y                                 | Closed |
 | Adjusted for minimal adjustment set: (none needed). |        |
 
 Adjusting for `M` opens the M-bias path.
@@ -88,11 +88,11 @@ Adjusting for `M` opens the M-bias path.
 dag_paths_table(m_bias_dag, adjustment_set = "M")
 ```
 
-| Paths X -\> Y               | Status |
-|-----------------------------|--------|
-| X -\> Y                     | Open   |
-| X \<- U1 -\> M \<- U2 -\> Y | Open   |
-| Adjusted for: M.            |        |
+| Paths X → Y         | Status |
+|---------------------|--------|
+| X → Y               | Open   |
+| X ← U1 → M ← U2 → Y | Open   |
+| Adjusted for: M.    |        |
 
 ## 4. Simulate data
 

@@ -54,10 +54,10 @@ is closed at the collider, and the minimal adjustment set is empty.
 dag_paths_table(collider_dag)
 ```
 
-| Paths X -\> Y                             | Status |
+| Paths X → Y                               | Status |
 |-------------------------------------------|--------|
-| X -\> C \<- Y                             | Closed |
-| X -\> Y                                   | Open   |
+| X → C ← Y                                 | Closed |
+| X → Y                                     | Open   |
 | Unadjusted (no variables conditioned on). |        |
 
 ``` r
@@ -65,10 +65,10 @@ dag_paths_table(collider_dag)
 dag_paths_table(collider_dag, adjusted = TRUE)
 ```
 
-| Paths X -\> Y                                       | Status |
+| Paths X → Y                                         | Status |
 |-----------------------------------------------------|--------|
-| X -\> C \<- Y                                       | Closed |
-| X -\> Y                                             | Open   |
+| X → C ← Y                                           | Closed |
+| X → Y                                               | Open   |
 | Adjusted for minimal adjustment set: (none needed). |        |
 
 Adjusting for `C` opens `X -> C <- Y`.
@@ -78,10 +78,10 @@ Adjusting for `C` opens `X -> C <- Y`.
 dag_paths_table(collider_dag, adjustment_set = "C")
 ```
 
-| Paths X -\> Y    | Status |
+| Paths X → Y      | Status |
 |------------------|--------|
-| X -\> C \<- Y    | Open   |
-| X -\> Y          | Open   |
+| X → C ← Y        | Open   |
+| X → Y            | Open   |
 | Adjusted for: C. |        |
 
 ## 4. Simulate data

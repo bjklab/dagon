@@ -14,6 +14,8 @@ reports use `format_formula_label()` for their legends.
 format_node_label(x)
 
 format_formula_label(formula)
+
+format_node_html(x)
 ```
 
 ## Arguments
@@ -39,6 +41,15 @@ expressions, one per formula, with each variable formatted by
 `format_node_label()` and `~` drawn as a tilde. Use it to label the
 models in a plot legend, e.g.
 `scale_colour_discrete(labels = function(x) parse(text = format_formula_label(x)))`.
+
+`format_node_html()` returns a character vector of HTML, the same length
+as `x`, following the same conventions: subscripts in `<sub>` tags
+(`M_p_tp1` becomes `M<sub>p,t+1</sub>`) and Greek letter names as Greek
+letters.
+[`dag_paths_table()`](https://bjklab.github.io/dagon/reference/dag_paths_table.md)
+uses it to format the node names in its *gt* tables. Text that is not
+part of the conventions is escaped, so the result is safe to pass to
+[`gt::html()`](https://gt.rstudio.com/reference/html.html).
 
 ## Details
 
@@ -91,4 +102,6 @@ format_formula_label("Y_t ~ X_t + M_p_tm1")
 #> [1] "Y[t] %~% X[t] + M[p * \",\" * t - \"1\"]"
 format_formula_label(Y ~ X + Z)
 #> [1] "Y %~% X + Z"
+format_node_html(c("X", "M_p_tp1", "mu_p_t"))
+#> [1] "X"                    "M<sub>p,t+1</sub>"    "&#956;<sub>p,t</sub>"
 ```
