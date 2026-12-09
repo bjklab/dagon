@@ -1,5 +1,5 @@
-dagon
-================
+
+# dagon <a href="https://bjklab.github.io/dagon/"><img src="man/figures/logo.png" align="right" height="139" alt="dagon website" /></a>
 
 ## Package Design
 
