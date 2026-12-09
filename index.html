@@ -5,6 +5,11 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title>Plotting and Simulating Data from Causal DAGs • dagon</title>
+<!-- favicons --><link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png">
+<link rel="icon" type="”image/svg+xml”" href="favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" sizes="any" href="favicon.ico">
+<link rel="manifest" href="site.webmanifest">
 <script src="deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
@@ -12,6 +17,7 @@
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Plotting and Simulating Data from Causal DAGs">
 <meta name="description" content="Draws causal directed acyclic graphs (DAGs) with observed variables as plain letters and latent variables as circled letters, generates executable R scripts that simulate synthetic data from a DAG, and generates R scripts that estimate causal effects by G-computation and inverse probability weighting, tabulates open and closed paths between variables with and without adjustment, and writes R Markdown reports that work through a DAG with all of these functions, following the conventions of Bendixen and Purzycki (2026) &quot;The Data Analysts Guide to Cause and Effect&quot; (companion website &lt;https://theissbendixen.com/dag-book/&gt;) and McElreath (2020) &quot;Statistical Rethinking&quot; &lt;doi:10.1201/9780429029608&gt; (companion rethinking' package &lt;https://github.com/rmcelreath/rethinking&gt;).">
 <meta property="og:description" content="Draws causal directed acyclic graphs (DAGs) with observed variables as plain letters and latent variables as circled letters, generates executable R scripts that simulate synthetic data from a DAG, and generates R scripts that estimate causal effects by G-computation and inverse probability weighting, tabulates open and closed paths between variables with and without adjustment, and writes R Markdown reports that work through a DAG with all of these functions, following the conventions of Bendixen and Purzycki (2026) &quot;The Data Analysts Guide to Cause and Effect&quot; (companion website &lt;https://theissbendixen.com/dag-book/&gt;) and McElreath (2020) &quot;Statistical Rethinking&quot; &lt;doi:10.1201/9780429029608&gt; (companion rethinking' package &lt;https://github.com/rmcelreath/rethinking&gt;).">
+<meta property="og:image" content="https://bjklab.github.io/dagon/logo.png">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -57,8 +63,11 @@
 </nav><div class="container template-home">
 <div class="row">
   <main id="main" class="col-md-9"><div class="section level1">
-<div class="page-header"><h1 id="dagon">dagon<a class="anchor" aria-label="anchor" href="#dagon"></a>
-</h1></div>
+<div class="page-header">
+<img src="logo.png" class="logo" alt=""><h1 id="dagon-">dagon 
+<a class="anchor" aria-label="anchor" href="#dagon-"></a>
+</h1>
+</div>
 <div class="section level2">
 <h2 id="package-design">Package Design<a class="anchor" aria-label="anchor" href="#package-design"></a>
 </h2>
