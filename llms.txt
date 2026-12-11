@@ -37,19 +37,21 @@ It includes:
   which writes an executable R script that simulates synthetic data from
   a DAG in topological order, with named path coefficients (1 by
   default, or set with a named list), Gaussian noise for continuous
-  variables, and [`plogis()`](https://rdrr.io/r/stats/Logistic.html) for
-  binary variables
+  variables, [`plogis()`](https://rdrr.io/r/stats/Logistic.html) for
+  binary variables, and Poisson counts with a log link
 - [`emit_gcomputation_script()`](https://bjklab.github.io/dagon/reference/emit_gcomputation_script.md),
   which writes an executable R script that estimates the average
-  treatment effect of an exposure on an outcome by G-computation,
-  adjusting for a minimal adjustment set from the DAG, with an optional
-  bootstrapped confidence interval (Section 3.2)
+  treatment effect of an exposure on a continuous, binary or count
+  (Poisson) outcome by G-computation, adjusting for a minimal adjustment
+  set from the DAG, with an optional bootstrapped confidence interval
+  (Section 3.2)
 - [`emit_ipw_script()`](https://bjklab.github.io/dagon/reference/emit_ipw_script.md),
   which writes an executable R script that estimates the effect of a
-  binary exposure on an outcome by inverse probability weighting, with
-  stabilized or unstabilized weights from a propensity score model on a
-  minimal adjustment set, a weighted marginal structural model, and an
-  optional bootstrapped confidence interval (Section 3.1)
+  binary exposure on a continuous, binary or count outcome by inverse
+  probability weighting, with stabilized or unstabilized weights from a
+  propensity score model on a minimal adjustment set, a weighted
+  marginal structural model, and an optional bootstrapped confidence
+  interval (Section 3.1)
 - [`dag_paths_table()`](https://bjklab.github.io/dagon/reference/dag_paths_table.md),
   which lists every path between two variables in a DAG as a *gt* table,
   marking each path as open or closed either without adjustment or after
@@ -63,8 +65,9 @@ It includes:
 - [`dag_to_report()`](https://bjklab.github.io/dagon/reference/dag_to_report.md),
   which writes an R Markdown report for a DAG that works through all of
   the functions above, from drawing the DAG to simulating data with your
-  path coefficients, binary nodes and outcome type, and comparing
-  frequentist and Bayesian (*brms*) estimates with the true effect
+  path coefficients, binary and count nodes, and outcome type, and
+  comparing frequentist and Bayesian (*brms*) estimates with the true
+  effect
 
 ## Website
 
@@ -238,10 +241,27 @@ rmarkdown::render(report)
 dag_to_report(dag_confounder, binary_nodes = c("X", "Z"), outcome_type = "binary",
               report_filename = "reports/confounder_binary.Rmd")
 
+# A count (Poisson) outcome: estimates are differences in mean counts. Effects on
+# counts multiply, so smaller coefficients keep the counts realistic
+dag_to_report(dag_confounder, outcome_type = "poisson",
+              coefficients = list(b_X_Y = 0.5, b_Z_Y = 0.3),
+              report_filename = "reports/confounder_count.Rmd")
+
 # Choose the Stan backend brms uses: "cmdstanr" (default), "stanli" or "rstan"
 dag_to_report(dag_confounder, brms_backend = "stanli",
               report_filename = "reports/confounder_stanli.Rmd")
 ```
+
+## Data Types
+
+The adjustment set depends only on the DAG, but the size and scale of an
+effect depend on whether its variables are continuous, binary or counts.
+The article [One DAG, different data
+types](https://bjklab.github.io/dagon/articles/data-types.html)
+simulates one DAG with each type of outcome, using the same path
+coefficients, and explains what changes: the scale of the effect, odds
+ratios that move without confounding, coefficient sizes for counts, and
+Poisson intervals that are too narrow.
 
 ## Classic DAG Structures
 
@@ -483,3 +503,11 @@ effect.
 - [M-bias](https://bjklab.github.io/dagon/articles/classic-m-bias.md):
 - [Group-level confounding (Mundlak
   machine)](https://bjklab.github.io/dagon/articles/classic-mundlak.md):
+
+### Data Types
+
+What changes, and what does not, when the variables in a DAG are
+continuous, binary or counts.
+
+- [One DAG, different data
+  types](https://bjklab.github.io/dagon/articles/data-types.md):

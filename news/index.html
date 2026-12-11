@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -25,6 +25,9 @@
     <li><a class="dropdown-item" href="../articles/classic-collider.html">Collider</a></li>
     <li><a class="dropdown-item" href="../articles/classic-m-bias.html">M-bias</a></li>
     <li><a class="dropdown-item" href="../articles/classic-mundlak.html">Group-level confounding (Mundlak machine)</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Data Types</h6></li>
+    <li><a class="dropdown-item" href="../articles/data-types.html">One DAG, different data types</a></li>
   </ul></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -40,6 +43,22 @@
       <small>Source: <a href="https://github.com/bjklab/dagon/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.2.4" id="dagon-024">dagon 0.2.4<a class="anchor" aria-label="anchor" href="#dagon-024"></a></h2>
+<div class="section level3">
+<h3 id="new-features-0-2-4">New features<a class="anchor" aria-label="anchor" href="#new-features-0-2-4"></a></h3>
+<ul><li>
+<p>Count (Poisson) variables can be simulated and analysed:</p>
+<ul><li>
+<code><a href="../reference/dag_to_sim_script.html">dag_to_sim_script()</a></code> has a new <code>poisson_nodes</code> argument, and <code>outcome_type = "poisson"</code> for a count outcome. Counts are drawn with <code><a href="https://rdrr.io/r/stats/Poisson.html" class="external-link">rpois()</a></code> and a log link. It warns when one count affects another by more than 0.25 on the log scale, which can make it extremely large.</li>
+<li>
+<code><a href="../reference/emit_gcomputation_script.html">emit_gcomputation_script()</a></code> and <code><a href="../reference/emit_ipw_script.html">emit_ipw_script()</a></code> have a new <code>outcome_type</code> argument: <code>"continuous"</code>, <code>"binary"</code> or <code>"poisson"</code>. For a count outcome, G-computation gives a difference in mean counts, and IPW gives a marginal log rate ratio (<code>ipw_estimate</code>) and a difference in mean counts (<code>ipw_difference</code>). <code>is_binary_outcome</code> still works.</li>
+<li>
+<code><a href="../reference/dag_to_report.html">dag_to_report()</a></code> has the same <code>poisson_nodes</code> and <code>outcome_type = "poisson"</code>, with Poisson regression and <em>brms</em> models, and every estimate given as a difference in mean counts. Inverse probability weighting still needs a binary exposure, so it is left out for a count exposure. Counts too large to model give an error before the report is written.</li>
+</ul></li>
+<li><p>A new vignette, <code><a href="../articles/data-types.html">vignette("data-types")</a></code>, simulates one DAG with a continuous, a binary and a count outcome, using the same path coefficients, and explains how the data type changes the effect’s size and scale, the choice of model, odds ratios, coefficient sizes for counts, and the intervals from Poisson models.</p></li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.3" id="dagon-023">dagon 0.2.3<a class="anchor" aria-label="anchor" href="#dagon-023"></a></h2>
 <div class="section level3">

@@ -13,7 +13,7 @@ Purzycki, 2026; https://theissbendixen.com/dag-book/)."><meta property="og:image
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -31,6 +31,9 @@ Purzycki, 2026; https://theissbendixen.com/dag-book/)."><meta property="og:image
     <li><a class="dropdown-item" href="../articles/classic-collider.html">Collider</a></li>
     <li><a class="dropdown-item" href="../articles/classic-m-bias.html">M-bias</a></li>
     <li><a class="dropdown-item" href="../articles/classic-mundlak.html">Group-level confounding (Mundlak machine)</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Data Types</h6></li>
+    <li><a class="dropdown-item" href="../articles/data-types.html">One DAG, different data types</a></li>
   </ul></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -64,7 +67,8 @@ Purzycki, 2026; <a href="https://theissbendixen.com/dag-book/" class="external-l
 <span>  stabilized <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  is_binary_outcome <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  include_bootstrap <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  n_bootstrap <span class="op">=</span> <span class="fl">100</span></span>
+<span>  n_bootstrap <span class="op">=</span> <span class="fl">100</span>,</span>
+<span>  outcome_type <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -106,7 +110,8 @@ the exposure received. If <code>FALSE</code>, it computes unstabilized weights (
 <dd><p>Logical. If <code>TRUE</code>, the MSM is a weighted
 <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code> with <code>family = quasibinomial</code>, so <code>ipw_estimate</code> is a marginal
 log odds ratio. If <code>FALSE</code>, the MSM is a weighted <code><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm()</a></code>, so <code>ipw_estimate</code>
-is the average treatment effect on the outcome's scale.</p></dd>
+is the average treatment effect on the outcome's scale, unless
+<code>outcome_type</code> says otherwise. The same as <code>outcome_type = "binary"</code>.</p></dd>
 
 
 <dt id="arg-include-bootstrap">include_bootstrap<a class="anchor" aria-label="anchor" href="#arg-include-bootstrap"></a></dt>
@@ -117,6 +122,15 @@ bootstrapped confidence interval with the 'boot' package.</p></dd>
 <dt id="arg-n-bootstrap">n_bootstrap<a class="anchor" aria-label="anchor" href="#arg-n-bootstrap"></a></dt>
 <dd><p>Number of bootstrap replicates (default: 100, as in the
 book).</p></dd>
+
+
+<dt id="arg-outcome-type">outcome_type<a class="anchor" aria-label="anchor" href="#arg-outcome-type"></a></dt>
+<dd><p>One of <code>"continuous"</code>, <code>"binary"</code> or <code>"poisson"</code> (a
+count). With <code>"poisson"</code>, the MSM is a weighted <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code> with
+<code>family = quasipoisson</code>, so <code>ipw_estimate</code> is a marginal log rate ratio;
+the script also stores the difference in mean counts as
+<code>ipw_difference</code>. If <code>NULL</code> (the default), <code>is_binary_outcome</code> decides
+between <code>"binary"</code> and <code>"continuous"</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -306,6 +320,54 @@ Companion R package 'rethinking': <a href="https://github.com/rmcelreath/rethink
 <span class="r-out co"><span class="r-pr">#&gt;</span>   d_boot$pX &lt;- predict(treatment_model, type = 'response')</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   d_boot$w_boot &lt;- with(d_boot, ifelse(X == 1, 1 / pX, 1 / (1 - pX)))</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   fit &lt;- glm(Y ~ X, data = d_boot, weights = w_boot, family = quasibinomial)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   return(coef(fit)[['X']])</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> }</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> boot_res &lt;- boot(data = d, statistic = bootstrap_ipw, R = n_bootstrap)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> boot_ci_res &lt;- boot.ci(boot_res, type = 'norm')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> print(boot_ci_res)</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Count outcome: a marginal log rate ratio and a difference in mean counts</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu">emit_ipw_script</span><span class="op">(</span><span class="va">dag</span>, outcome_type <span class="op">=</span> <span class="st">"poisson"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # ==========================================================================</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Inverse Probability Weighting (IPW) Estimation</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Conventions from Section 3.1 of 'The Data Analyst's Guide to Cause and Effect'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # ==========================================================================</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Focal Exposure: X | Focal Outcome: Y</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Confounders to Balance: Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # --- 1. Propensity Score and Weight Calculation ---</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Stabilized weights: numerator modeled unconditionally (Section 3.1)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> treatment_model &lt;- glm(X ~ Z, data = d, family = binomial)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> d$pX &lt;- predict(treatment_model, type = 'response')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> numerator_model &lt;- glm(X ~ 1, data = d, family = binomial)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> d$pnX &lt;- predict(numerator_model, type = 'response')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> d$sw &lt;- with(d, ifelse(X == 1, pnX / pX, (1 - pnX) / (1 - pX)))</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # --- 2. Weighted Marginal Structural Model ---</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # (model-based standard errors ignore weight estimation; see bootstrap below)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> msm_fit &lt;- glm(Y ~ X, data = d, weights = sw, family = quasipoisson)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> summary(msm_fit)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ipw_estimate &lt;- coef(msm_fit)[['X']]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> cat('Estimated marginal log rate ratio (IPW):', ipw_estimate, '\n')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # The same model's difference in mean counts</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ipw_means &lt;- predict(msm_fit, newdata = data.frame(X = c(0, 1)), type = 'response')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ipw_difference &lt;- ipw_means[[2]] - ipw_means[[1]]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> cat('Estimated difference in mean counts (IPW):', ipw_difference, '\n')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # --- 3. Bootstrapping IPW (Section 3.1.1) ---</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> library(boot)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> n_bootstrap &lt;- 100</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> bootstrap_ipw &lt;- function(data, indices) {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   d_boot &lt;- data[indices, ]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   treatment_model &lt;- glm(X ~ Z, data = d_boot, family = binomial)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   d_boot$pX &lt;- predict(treatment_model, type = 'response')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   numerator_model &lt;- glm(X ~ 1, data = d_boot, family = binomial)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   d_boot$pnX &lt;- predict(numerator_model, type = 'response')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   d_boot$w_boot &lt;- with(d_boot, ifelse(X == 1, pnX / pX, (1 - pnX) / (1 - pX)))</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   fit &lt;- glm(Y ~ X, data = d_boot, weights = w_boot, family = quasipoisson)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   return(coef(fit)[['X']])</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>

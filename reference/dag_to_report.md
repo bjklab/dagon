@@ -28,12 +28,13 @@ dag_to_report(
   exposure = NULL,
   outcome = NULL,
   binary_nodes = NULL,
-  outcome_type = c("continuous", "binary"),
+  outcome_type = c("continuous", "binary", "poisson"),
   n = 2000,
   seed = 16,
   include_brms = TRUE,
   brms_backend = c("cmdstanr", "stanli", "rstan"),
-  overwrite = FALSE
+  overwrite = FALSE,
+  poisson_nodes = character(0)
 )
 ```
 
@@ -79,14 +80,14 @@ dag_to_report(
 
   Character vector of the variables to simulate as binary, passed to
   [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md).
-  If `NULL` (the default), only the exposure is binary. Use
-  `character(0)` for no binary variables. An outcome listed here is
-  simulated, and analysed, as binary.
+  If `NULL` (the default), only the exposure is binary (unless it is in
+  `poisson_nodes`). Use `character(0)` for no binary variables. An
+  outcome listed here is simulated, and analysed, as binary.
 
 - outcome_type:
 
-  Either `"continuous"` (the default) or `"binary"`: how the outcome is
-  simulated, passed to
+  One of `"continuous"` (the default), `"binary"` or `"poisson"` (a
+  count): how the outcome is simulated, passed to
   [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md).
   A report analyses one outcome, so `"both"` is not accepted; write one
   report for each outcome type instead.
@@ -121,6 +122,13 @@ dag_to_report(
   Logical. If `FALSE` (the default), an existing file at
   `report_filename` is not overwritten, and an error is given instead.
 
+- poisson_nodes:
+
+  Character vector of the variables to simulate as counts, passed to
+  [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md).
+  An outcome listed here is simulated, and analysed, as a count. None by
+  default.
+
 ## Value
 
 The path of the written report, invisibly.
@@ -130,19 +138,27 @@ The path of the written report, invisibly.
 By default the exposure is simulated as binary (so that inverse
 probability weighting applies) and all other variables as continuous.
 Every effect is the contrast between setting the exposure to 1 and to 0
-for everyone: a difference in means for a continuous outcome, or a risk
-difference for a binary outcome. When the outcome and every other
-variable the exposure affects are continuous, the true total effect is
-the sum, over every directed path from the exposure to the outcome, of
-the product of the path coefficients along it. Otherwise (a binary
-outcome, or a binary variable downstream of the exposure), the report
-works it out by simulating the DAG twice, with the exposure set to 1 and
-then to 0 for a million units.
+for everyone: a difference in means for a continuous outcome, a risk
+difference for a binary outcome, or a difference in mean counts for a
+count (Poisson) outcome. When the outcome and every other variable the
+exposure affects are continuous, the true total effect is the sum, over
+every directed path from the exposure to the outcome, of the product of
+the path coefficients along it. Otherwise (a binary or count outcome, or
+a binary or count variable downstream of the exposure), the report works
+it out by simulating the DAG twice, with the exposure set to 1 and then
+to 0 for a million units.
 
 A binary outcome is analysed with logistic models, G-computation and IPW
-estimates on the risk-difference scale, and a Bernoulli *brms* model.
-Inverse probability weighting needs a binary exposure, so with a
-continuous exposure that section is left out.
+estimates on the risk-difference scale, and a Bernoulli *brms* model. A
+count outcome is analysed with Poisson models (log link), with every
+estimate given as a difference in mean counts. Inverse probability
+weighting needs a binary exposure, so with a continuous or count
+exposure that section is left out.
+
+Path effects on a count multiply, so the default coefficient of 1 gives
+large counts, and an error if they are too large to model; see the
+section on count variables in
+[`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md).
 
 The report is written, not rendered. Render it with
 [`rmarkdown::render()`](https://pkgs.rstudio.com/rmarkdown/reference/render.html),
@@ -186,11 +202,11 @@ dag <- dagitty::dagitty('dag {
 path <- dag_to_report(dag,
                       coefficients = list(b_X_Y = 0.5, "Z -> X" = 2),
                       report_filename = file.path(tempdir(), "confounder.Rmd"))
-#> Report written to /tmp/RtmpVAQuwn/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmpVAQuwn/confounder.Rmd").
+#> Report written to /tmp/RtmpSPy1LG/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmpSPy1LG/confounder.Rmd").
 cat(readLines(path, n = 20), sep = "\n")
 #> ---
 #> title: "DAG report: effect of X on Y"
-#> date: "2026-12-09 00:43"
+#> date: "2026-12-11 05:00"
 #> output:
 #>   html_document:
 #>     toc: true
@@ -213,7 +229,13 @@ cat(readLines(path, n = 20), sep = "\n")
 path2 <- dag_to_report(dag, binary_nodes = c("X", "Z"),
                        outcome_type = "binary",
                        report_filename = file.path(tempdir(), "binary.Rmd"))
-#> Report written to /tmp/RtmpVAQuwn/binary.Rmd. Render it with rmarkdown::render("/tmp/RtmpVAQuwn/binary.Rmd").
+#> Report written to /tmp/RtmpSPy1LG/binary.Rmd. Render it with rmarkdown::render("/tmp/RtmpSPy1LG/binary.Rmd").
+
+# A count outcome, with smaller coefficients to keep the counts realistic
+path3 <- dag_to_report(dag, outcome_type = "poisson",
+                       coefficients = list(b_X_Y = 0.5, b_Z_Y = 0.3),
+                       report_filename = file.path(tempdir(), "count.Rmd"))
+#> Report written to /tmp/RtmpSPy1LG/count.Rmd. Render it with rmarkdown::render("/tmp/RtmpSPy1LG/count.Rmd").
 
 if (FALSE) { # \dontrun{
 # Default file name, dag_<date>_<time>.Rmd, in the working directory

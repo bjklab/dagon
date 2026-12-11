@@ -13,7 +13,7 @@ Purzycki, 2026; https://theissbendixen.com/dag-book/)."><meta property="og:image
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -31,6 +31,9 @@ Purzycki, 2026; https://theissbendixen.com/dag-book/)."><meta property="og:image
     <li><a class="dropdown-item" href="../articles/classic-collider.html">Collider</a></li>
     <li><a class="dropdown-item" href="../articles/classic-m-bias.html">M-bias</a></li>
     <li><a class="dropdown-item" href="../articles/classic-mundlak.html">Group-level confounding (Mundlak machine)</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Data Types</h6></li>
+    <li><a class="dropdown-item" href="../articles/data-types.html">One DAG, different data types</a></li>
   </ul></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -63,7 +66,8 @@ Purzycki, 2026; <a href="https://theissbendixen.com/dag-book/" class="external-l
 <span>  outcome_column <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  is_binary_outcome <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  include_bootstrap <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  n_bootstrap <span class="op">=</span> <span class="fl">100</span></span>
+<span>  n_bootstrap <span class="op">=</span> <span class="fl">100</span>,</span>
+<span>  outcome_type <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -98,7 +102,8 @@ columns <code>&lt;outcome&gt;_cont</code> and <code>&lt;outcome&gt;_bin</code>. 
 <dd><p>Logical. If <code>TRUE</code>, the outcome model is a logistic
 regression (<code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code> with <code>family = binomial</code>) and predictions are on the
 probability scale, so the ATE is a risk difference. If <code>FALSE</code>, the
-outcome model is a linear regression (<code><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm()</a></code>).</p></dd>
+outcome model is a linear regression (<code><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm()</a></code>), unless <code>outcome_type</code> says
+otherwise. The same as <code>outcome_type = "binary"</code>.</p></dd>
 
 
 <dt id="arg-include-bootstrap">include_bootstrap<a class="anchor" aria-label="anchor" href="#arg-include-bootstrap"></a></dt>
@@ -109,6 +114,14 @@ bootstrapped confidence interval with the 'boot' package.</p></dd>
 <dt id="arg-n-bootstrap">n_bootstrap<a class="anchor" aria-label="anchor" href="#arg-n-bootstrap"></a></dt>
 <dd><p>Number of bootstrap replicates (default: 100, as in the
 book).</p></dd>
+
+
+<dt id="arg-outcome-type">outcome_type<a class="anchor" aria-label="anchor" href="#arg-outcome-type"></a></dt>
+<dd><p>One of <code>"continuous"</code>, <code>"binary"</code> or <code>"poisson"</code> (a
+count). With <code>"poisson"</code>, the outcome model is a Poisson regression
+(<code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code> with <code>family = poisson</code>) and predictions are mean counts, so the
+ATE is a difference in mean counts. If <code>NULL</code> (the default),
+<code>is_binary_outcome</code> decides between <code>"binary"</code> and <code>"continuous"</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -283,6 +296,39 @@ Companion R package 'rethinking': <a href="https://github.com/rmcelreath/rethink
 <span class="r-out co"><span class="r-pr">#&gt;</span> bootstrap_gcomp &lt;- function(data, indices) {</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   d_boot &lt;- data[indices, ]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   model &lt;- glm(Y ~ X + Z, data = d_boot, family = binomial)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   d_boot$EX1 &lt;- predict(model, newdata = transform(d_boot, X = 1), type = "response")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   d_boot$EX0 &lt;- predict(model, newdata = transform(d_boot, X = 0), type = "response")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   return(with(d_boot, mean(EX1) - mean(EX0)))</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> }</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> boot_res &lt;- boot(data = d, statistic = bootstrap_gcomp, R = n_bootstrap)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> boot_ci_res &lt;- boot.ci(boot_res, type = 'norm')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> print(boot_ci_res)</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Count outcome: the ATE is a difference in mean counts</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu">emit_gcomputation_script</span><span class="op">(</span><span class="va">dag</span>, outcome_type <span class="op">=</span> <span class="st">"poisson"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # ==========================================================================</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # G-Computation Causal Effect Estimation</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Conventions from Section 3.2 of 'The Data Analyst's Guide to Cause and Effect'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # ==========================================================================</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Focal Exposure: X | Focal Outcome: Y</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Adjustment Set: Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # --- 1. Point Estimation via Potential Outcomes ---</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> outcome_model &lt;- glm(Y ~ X + Z, data = d, family = poisson)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> d$EX1 &lt;- predict(outcome_model, newdata = transform(d, X = 1), type = "response")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> d$EX0 &lt;- predict(outcome_model, newdata = transform(d, X = 0), type = "response")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ate_point_estimate &lt;- with(d, mean(EX1) - mean(EX0))</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> cat('Estimated Marginal ATE (G-computation):', ate_point_estimate, '\n')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # --- 2. Bootstrapped Confidence Interval (Section 3.2.1) ---</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> library(boot)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> n_bootstrap &lt;- 100</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> bootstrap_gcomp &lt;- function(data, indices) {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   d_boot &lt;- data[indices, ]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   model &lt;- glm(Y ~ X + Z, data = d_boot, family = poisson)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   d_boot$EX1 &lt;- predict(model, newdata = transform(d_boot, X = 1), type = "response")</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   d_boot$EX0 &lt;- predict(model, newdata = transform(d_boot, X = 0), type = "response")</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   return(with(d_boot, mean(EX1) - mean(EX0)))</span>

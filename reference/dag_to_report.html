@@ -25,7 +25,7 @@ with the true effect."><meta property="og:image" content="https://bjklab.github.
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,6 +43,9 @@ with the true effect."><meta property="og:image" content="https://bjklab.github.
     <li><a class="dropdown-item" href="../articles/classic-collider.html">Collider</a></li>
     <li><a class="dropdown-item" href="../articles/classic-m-bias.html">M-bias</a></li>
     <li><a class="dropdown-item" href="../articles/classic-mundlak.html">Group-level confounding (Mundlak machine)</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Data Types</h6></li>
+    <li><a class="dropdown-item" href="../articles/data-types.html">One DAG, different data types</a></li>
   </ul></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -81,12 +84,13 @@ with the true effect.</p>
 <span>  exposure <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  outcome <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  binary_nodes <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  outcome_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"continuous"</span>, <span class="st">"binary"</span><span class="op">)</span>,</span>
+<span>  outcome_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"continuous"</span>, <span class="st">"binary"</span>, <span class="st">"poisson"</span><span class="op">)</span>,</span>
 <span>  n <span class="op">=</span> <span class="fl">2000</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">16</span>,</span>
 <span>  include_brms <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  brms_backend <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cmdstanr"</span>, <span class="st">"stanli"</span>, <span class="st">"rstan"</span><span class="op">)</span>,</span>
-<span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  poisson_nodes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -129,13 +133,13 @@ marked <code>[outcome]</code> in the DAG is used.</p></dd>
 <dt id="arg-binary-nodes">binary_nodes<a class="anchor" aria-label="anchor" href="#arg-binary-nodes"></a></dt>
 <dd><p>Character vector of the variables to simulate as
 binary, passed to <code><a href="dag_to_sim_script.html">dag_to_sim_script()</a></code>. If <code>NULL</code> (the default), only
-the exposure is binary. Use <code>character(0)</code> for no binary variables. An
+the exposure is binary (unless it is in <code>poisson_nodes</code>). Use <code>character(0)</code> for no binary variables. An
 outcome listed here is simulated, and analysed, as binary.</p></dd>
 
 
 <dt id="arg-outcome-type">outcome_type<a class="anchor" aria-label="anchor" href="#arg-outcome-type"></a></dt>
-<dd><p>Either <code>"continuous"</code> (the default) or <code>"binary"</code>: how
-the outcome is simulated, passed to <code><a href="dag_to_sim_script.html">dag_to_sim_script()</a></code>. A report
+<dd><p>One of <code>"continuous"</code> (the default), <code>"binary"</code> or
+<code>"poisson"</code> (a count): how the outcome is simulated, passed to <code><a href="dag_to_sim_script.html">dag_to_sim_script()</a></code>. A report
 analyses one outcome, so <code>"both"</code> is not accepted; write one report for
 each outcome type instead.</p></dd>
 
@@ -167,6 +171,12 @@ section is skipped with a note. Ignored when <code>include_brms = FALSE</code>.<
 <dd><p>Logical. If <code>FALSE</code> (the default), an existing file at
 <code>report_filename</code> is not overwritten, and an error is given instead.</p></dd>
 
+
+<dt id="arg-poisson-nodes">poisson_nodes<a class="anchor" aria-label="anchor" href="#arg-poisson-nodes"></a></dt>
+<dd><p>Character vector of the variables to simulate as
+counts, passed to <code><a href="dag_to_sim_script.html">dag_to_sim_script()</a></code>. An outcome listed here is
+simulated, and analysed, as a count. None by default.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -177,17 +187,23 @@ section is skipped with a note. Ignored when <code>include_brms = FALSE</code>.<
     <p>By default the exposure is simulated as binary (so that inverse probability
 weighting applies) and all other variables as continuous. Every effect is
 the contrast between setting the exposure to 1 and to 0 for everyone: a
-difference in means for a continuous outcome, or a risk difference for a
-binary outcome. When the outcome and every other variable the exposure
+difference in means for a continuous outcome, a risk difference for a
+binary outcome, or a difference in mean counts for a count (Poisson)
+outcome. When the outcome and every other variable the exposure
 affects are continuous, the true total effect is the sum, over every
 directed path from the exposure to the outcome, of the product of the path
-coefficients along it. Otherwise (a binary outcome, or a binary variable
-downstream of the exposure), the report works it out by simulating the DAG
+coefficients along it. Otherwise (a binary or count outcome, or a
+binary or count variable downstream of the exposure), the report works it out by simulating the DAG
 twice, with the exposure set to 1 and then to 0 for a million units.</p>
 <p>A binary outcome is analysed with logistic models, G-computation and IPW
 estimates on the risk-difference scale, and a Bernoulli <em>brms</em> model.
-Inverse probability weighting needs a binary exposure, so with a continuous
-exposure that section is left out.</p>
+A count outcome is analysed with Poisson models (log link), with every
+estimate given as a difference in mean counts. Inverse probability
+weighting needs a binary exposure, so with a continuous or count exposure
+that section is left out.</p>
+<p>Path effects on a count multiply, so the default coefficient of 1 gives
+large counts, and an error if they are too large to model; see the section
+on count variables in <code><a href="dag_to_sim_script.html">dag_to_sim_script()</a></code>.</p>
 <p>The report is written, not rendered. Render it with
 <code><a href="https://pkgs.rstudio.com/rmarkdown/reference/render.html" class="external-link">rmarkdown::render()</a></code>, or open it in RStudio and knit it. When it is
 rendered, two folders are made next to it:</p><ul><li><p><code>&lt;report name&gt;_brms-fits</code>, with the <em>brms</em> fits, which are reloaded on
@@ -224,11 +240,11 @@ Companion website: <a href="https://theissbendixen.com/dag-book/" class="externa
 <span class="r-in"><span><span class="va">path</span> <span class="op">&lt;-</span> <span class="fu">dag_to_report</span><span class="op">(</span><span class="va">dag</span>,</span></span>
 <span class="r-in"><span>                      coefficients <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b_X_Y <span class="op">=</span> <span class="fl">0.5</span>, <span class="st">"Z -&gt; X"</span> <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                      report_filename <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"confounder.Rmd"</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Report written to /tmp/RtmpVAQuwn/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmpVAQuwn/confounder.Rmd").</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Report written to /tmp/RtmpSPy1LG/confounder.Rmd. Render it with rmarkdown::render("/tmp/RtmpSPy1LG/confounder.Rmd").</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">path</span>, n <span class="op">=</span> <span class="fl">20</span><span class="op">)</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ---</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> title: "DAG report: effect of X on Y"</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> date: "2026-12-09 00:43"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> date: "2026-12-11 05:00"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> output:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   html_document:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     toc: true</span>
@@ -251,7 +267,13 @@ Companion website: <a href="https://theissbendixen.com/dag-book/" class="externa
 <span class="r-in"><span><span class="va">path2</span> <span class="op">&lt;-</span> <span class="fu">dag_to_report</span><span class="op">(</span><span class="va">dag</span>, binary_nodes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X"</span>, <span class="st">"Z"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                       outcome_type <span class="op">=</span> <span class="st">"binary"</span>,</span></span>
 <span class="r-in"><span>                       report_filename <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"binary.Rmd"</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Report written to /tmp/RtmpVAQuwn/binary.Rmd. Render it with rmarkdown::render("/tmp/RtmpVAQuwn/binary.Rmd").</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Report written to /tmp/RtmpSPy1LG/binary.Rmd. Render it with rmarkdown::render("/tmp/RtmpSPy1LG/binary.Rmd").</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># A count outcome, with smaller coefficients to keep the counts realistic</span></span></span>
+<span class="r-in"><span><span class="va">path3</span> <span class="op">&lt;-</span> <span class="fu">dag_to_report</span><span class="op">(</span><span class="va">dag</span>, outcome_type <span class="op">=</span> <span class="st">"poisson"</span>,</span></span>
+<span class="r-in"><span>                       coefficients <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b_X_Y <span class="op">=</span> <span class="fl">0.5</span>, b_Z_Y <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                       report_filename <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"count.Rmd"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Report written to /tmp/RtmpSPy1LG/count.Rmd. Render it with rmarkdown::render("/tmp/RtmpSPy1LG/count.Rmd").</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="co"># Default file name, dag_&lt;date&gt;_&lt;time&gt;.Rmd, in the working directory</span></span></span>

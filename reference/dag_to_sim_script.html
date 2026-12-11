@@ -7,8 +7,9 @@ McElreath's 'rethinking' package
 (https://github.com/rmcelreath/rethinking): variables are simulated in
 topological order, each causal path gets a named coefficient
 (b_&amp;lt;parent&amp;gt;_&amp;lt;child&amp;gt;), continuous variables receive additive Gaussian
-noise, and binary variables are drawn with stats::rbinom() using
-stats::plogis() as the inverse link."><meta property="og:description" content="Writes an executable R script that simulates synthetic data consistent with
+noise, binary variables are drawn with stats::rbinom() using
+stats::plogis() as the inverse link, and counts are drawn with
+stats::rpois() using exp() as the inverse link."><meta property="og:description" content="Writes an executable R script that simulates synthetic data consistent with
 a causal DAG. Follows the conventions in &quot;The Data Analyst's Guide to Cause
 and Effect&quot; (Bendixen &amp;amp; Purzycki, 2026;
 https://theissbendixen.com/dag-book/), in the style of the simulations in
@@ -16,8 +17,9 @@ McElreath's 'rethinking' package
 (https://github.com/rmcelreath/rethinking): variables are simulated in
 topological order, each causal path gets a named coefficient
 (b_&amp;lt;parent&amp;gt;_&amp;lt;child&amp;gt;), continuous variables receive additive Gaussian
-noise, and binary variables are drawn with stats::rbinom() using
-stats::plogis() as the inverse link."><meta property="og:image" content="https://bjklab.github.io/dagon/logo.png"></head><body>
+noise, binary variables are drawn with stats::rbinom() using
+stats::plogis() as the inverse link, and counts are drawn with
+stats::rpois() using exp() as the inverse link."><meta property="og:image" content="https://bjklab.github.io/dagon/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -25,7 +27,7 @@ stats::plogis() as the inverse link."><meta property="og:image" content="https:/
 
     <a class="navbar-brand me-2" href="../index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,6 +45,9 @@ stats::plogis() as the inverse link."><meta property="og:image" content="https:/
     <li><a class="dropdown-item" href="../articles/classic-collider.html">Collider</a></li>
     <li><a class="dropdown-item" href="../articles/classic-m-bias.html">M-bias</a></li>
     <li><a class="dropdown-item" href="../articles/classic-mundlak.html">Group-level confounding (Mundlak machine)</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Data Types</h6></li>
+    <li><a class="dropdown-item" href="../articles/data-types.html">One DAG, different data types</a></li>
   </ul></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -68,8 +73,9 @@ McElreath's 'rethinking' package
 (<a href="https://github.com/rmcelreath/rethinking" class="external-link">https://github.com/rmcelreath/rethinking</a>): variables are simulated in
 topological order, each causal path gets a named coefficient
 (<code>b_&lt;parent&gt;_&lt;child&gt;</code>), continuous variables receive additive Gaussian
-noise, and binary variables are drawn with <code><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">stats::rbinom()</a></code> using
-<code><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">stats::plogis()</a></code> as the inverse link.</p>
+noise, binary variables are drawn with <code><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">stats::rbinom()</a></code> using
+<code><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">stats::plogis()</a></code> as the inverse link, and counts are drawn with
+<code><a href="https://rdrr.io/r/stats/Poisson.html" class="external-link">stats::rpois()</a></code> using <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp()</a></code> as the inverse link.</p>
     </div>
 
     <div class="section level2">
@@ -79,8 +85,9 @@ noise, and binary variables are drawn with <code><a href="https://rdrr.io/r/stat
 <span>  n <span class="op">=</span> <span class="fl">10000</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">16</span>,</span>
 <span>  binary_nodes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>,</span>
-<span>  outcome_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"both"</span>, <span class="st">"continuous"</span>, <span class="st">"binary"</span><span class="op">)</span>,</span>
-<span>  coefficients <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  outcome_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"both"</span>, <span class="st">"continuous"</span>, <span class="st">"binary"</span>, <span class="st">"poisson"</span><span class="op">)</span>,</span>
+<span>  coefficients <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  poisson_nodes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -106,10 +113,11 @@ dagitty syntax.</p></dd>
 
 
 <dt id="arg-outcome-type">outcome_type<a class="anchor" aria-label="anchor" href="#arg-outcome-type"></a></dt>
-<dd><p>One of <code>"both"</code>, <code>"continuous"</code>, or <code>"binary"</code>. Controls
-how designated outcomes are simulated. With <code>"both"</code>, each outcome <code>Y</code> is
-written twice: as <code>Y_cont</code> (continuous) and <code>Y_bin</code> (binary); if <code>Y</code> has
-descendants in the DAG, they are simulated from <code>Y_cont</code>.</p></dd>
+<dd><p>One of <code>"both"</code>, <code>"continuous"</code>, <code>"binary"</code>, or
+<code>"poisson"</code> (a count). Controls how designated outcomes are simulated.
+With <code>"both"</code>, each outcome <code>Y</code> is written twice: as <code>Y_cont</code>
+(continuous) and <code>Y_bin</code> (binary); if <code>Y</code> has descendants in the DAG,
+they are simulated from <code>Y_cont</code>.</p></dd>
 
 
 <dt id="arg-coefficients">coefficients<a class="anchor" aria-label="anchor" href="#arg-coefficients"></a></dt>
@@ -120,6 +128,13 @@ coefficients. Each name is either the coefficient's name in the script,
 number. Paths not listed keep the default coefficient of 1. A name that
 does not match a directed path in the DAG is an error.</p></dd>
 
+
+<dt id="arg-poisson-nodes">poisson_nodes<a class="anchor" aria-label="anchor" href="#arg-poisson-nodes"></a></dt>
+<dd><p>Character vector of variable names to treat as counts,
+drawn from a Poisson distribution. An outcome listed here is a count
+even with <code>outcome_type = "both"</code> or <code>"continuous"</code>. A variable cannot be
+in both <code>binary_nodes</code> and <code>poisson_nodes</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -128,8 +143,18 @@ script. Use <code><a href="https://rdrr.io/r/base/cat.html" class="external-link
 <code>eval(parse(text = ...))</code> to run it; running it creates a data frame <code>d</code>.</p>
     </div>
     <div class="section level2">
-    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Outcomes are taken from variables marked <code>[outcome]</code> in the DAG; if none are
+    <h2 id="count-poisson-variables">Count (Poisson) variables<a class="anchor" aria-label="anchor" href="#count-poisson-variables"></a></h2>
+
+
+<p>A variable's parents act on a count through its log mean, so their effects
+multiply: with a path coefficient of 1 (the default), a one-unit increase
+in a parent multiplies the mean count by <code>exp(1)</code>, about 2.7. Coefficients
+of 0.5 or less usually give more realistic counts. A count that affects
+another count can make it extremely large, so a warning is given when that
+effect, directly and through continuous variables, is above 0.25 (the sum
+over those paths of the product of their coefficients); set smaller ones
+with <code>coefficients</code>.</p>
+<p>Outcomes are taken from variables marked <code>[outcome]</code> in the DAG; if none are
 marked, sink nodes (nodes with no outgoing directed edges) are treated as
 outcomes.</p>
     </div>
@@ -474,6 +499,44 @@ Companion R package 'rethinking': <a href="https://github.com/rmcelreath/rethink
 <span class="r-out co"><span class="r-pr">#&gt;</span>   M = M,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Y_cont = Y_cont,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Y_bin = Y_bin</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> )</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Preview simulated data</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> head(d)</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># A count outcome and a count confounder, with smaller coefficients</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu">dag_to_sim_script</span><span class="op">(</span><span class="st">"dag { X [exposure]; Y [outcome]; Z -&gt; X; Z -&gt; Y; X -&gt; Y }"</span>,</span></span>
+<span class="r-in"><span>                      n <span class="op">=</span> <span class="fl">1000</span>, binary_nodes <span class="op">=</span> <span class="st">"X"</span>, poisson_nodes <span class="op">=</span> <span class="st">"Z"</span>,</span></span>
+<span class="r-in"><span>                      outcome_type <span class="op">=</span> <span class="st">"poisson"</span>,</span></span>
+<span class="r-in"><span>                      coefficients <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b_X_Y <span class="op">=</span> <span class="fl">0.5</span>, b_Z_Y <span class="op">=</span> <span class="fl">0.2</span>, b_Z_X <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # ==========================================================================</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Synthetic Data Simulation from DAG</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Conventions from 'The Data Analyst's Guide to Cause and Effect'</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # ==========================================================================</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> set.seed(16)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> n &lt;- 1000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # --- 1. Path Coefficients ---</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> b_Z_X &lt;- 0.3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> b_X_Y &lt;- 0.5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> b_Z_Y &lt;- 0.2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # --- 2. Data Generation in Topological Order ---</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Exogenous count variable: Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Z &lt;- rpois(n, lambda = 1)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Endogenous binary variable: X (using plogis)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> X &lt;- rbinom(n, size = 1, prob = plogis(0.5 + Z * b_Z_X))</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # Endogenous count variable: Y (Poisson, using exp)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Y &lt;- rpois(n, lambda = exp(0.5 + X * b_X_Y + Z * b_Z_Y))</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> # --- 3. Assemble Data Frame ---</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> d &lt;- data.frame(</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Z = Z,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   X = X,</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Y = Y</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> )</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # Preview simulated data</span>

@@ -27,7 +27,7 @@
 
     <a class="navbar-brand me-2" href="index.html">dagon</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -47,6 +47,9 @@
     <li><a class="dropdown-item" href="articles/classic-collider.html">Collider</a></li>
     <li><a class="dropdown-item" href="articles/classic-m-bias.html">M-bias</a></li>
     <li><a class="dropdown-item" href="articles/classic-mundlak.html">Group-level confounding (Mundlak machine)</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Data Types</h6></li>
+    <li><a class="dropdown-item" href="articles/data-types.html">One DAG, different data types</a></li>
   </ul>
 </li>
       </ul>
@@ -81,17 +84,17 @@
 <li>
 <code><a href="reference/format_node_label.html">format_node_label()</a></code> and <code><a href="reference/format_node_label.html">format_formula_label()</a></code>, which turn node names and model formulas into plotmath labels: underscores become subscripts (<code>M_p_t</code> is drawn as M<sub>p,t</sub>), a trailing <code>p1</code> or <code>m1</code> in a subscript becomes +1 or −1 (<code>M_p_tp1</code> is drawn as M<sub>p,t+1</sub>), and Greek letter names become Greek letters; <code><a href="reference/format_node_label.html">format_node_html()</a></code> makes the same labels as HTML, for tables</li>
 <li>
-<code><a href="reference/dag_to_sim_script.html">dag_to_sim_script()</a></code>, which writes an executable R script that simulates synthetic data from a DAG in topological order, with named path coefficients (1 by default, or set with a named list), Gaussian noise for continuous variables, and <code><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis()</a></code> for binary variables</li>
+<code><a href="reference/dag_to_sim_script.html">dag_to_sim_script()</a></code>, which writes an executable R script that simulates synthetic data from a DAG in topological order, with named path coefficients (1 by default, or set with a named list), Gaussian noise for continuous variables, <code><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis()</a></code> for binary variables, and Poisson counts with a log link</li>
 <li>
-<code><a href="reference/emit_gcomputation_script.html">emit_gcomputation_script()</a></code>, which writes an executable R script that estimates the average treatment effect of an exposure on an outcome by G-computation, adjusting for a minimal adjustment set from the DAG, with an optional bootstrapped confidence interval (Section 3.2)</li>
+<code><a href="reference/emit_gcomputation_script.html">emit_gcomputation_script()</a></code>, which writes an executable R script that estimates the average treatment effect of an exposure on a continuous, binary or count (Poisson) outcome by G-computation, adjusting for a minimal adjustment set from the DAG, with an optional bootstrapped confidence interval (Section 3.2)</li>
 <li>
-<code><a href="reference/emit_ipw_script.html">emit_ipw_script()</a></code>, which writes an executable R script that estimates the effect of a binary exposure on an outcome by inverse probability weighting, with stabilized or unstabilized weights from a propensity score model on a minimal adjustment set, a weighted marginal structural model, and an optional bootstrapped confidence interval (Section 3.1)</li>
+<code><a href="reference/emit_ipw_script.html">emit_ipw_script()</a></code>, which writes an executable R script that estimates the effect of a binary exposure on a continuous, binary or count outcome by inverse probability weighting, with stabilized or unstabilized weights from a propensity score model on a minimal adjustment set, a weighted marginal structural model, and an optional bootstrapped confidence interval (Section 3.1)</li>
 <li>
 <code><a href="reference/dag_paths_table.html">dag_paths_table()</a></code>, which lists every path between two variables in a DAG as a <em>gt</em> table, marking each path as open or closed either without adjustment or after conditioning on an adjustment set, with open paths highlighted and node names formatted with subscripts and Greek letters (<code>node_labels = TRUE</code>)</li>
 <li>
 <code><a href="reference/save_gt_table.html">save_gt_table()</a></code>, which saves a <em>gt</em> table, such as one from <code><a href="reference/dag_paths_table.html">dag_paths_table()</a></code>, as png and as a pdf cropped to the table</li>
 <li>
-<code><a href="reference/dag_to_report.html">dag_to_report()</a></code>, which writes an R Markdown report for a DAG that works through all of the functions above, from drawing the DAG to simulating data with your path coefficients, binary nodes and outcome type, and comparing frequentist and Bayesian (<em>brms</em>) estimates with the true effect</li>
+<code><a href="reference/dag_to_report.html">dag_to_report()</a></code>, which writes an R Markdown report for a DAG that works through all of the functions above, from drawing the DAG to simulating data with your path coefficients, binary and count nodes, and outcome type, and comparing frequentist and Bayesian (<em>brms</em>) estimates with the true effect</li>
 </ul>
 </div>
 <div class="section level2">
@@ -256,9 +259,20 @@
 <span><span class="fu"><a href="reference/dag_to_report.html">dag_to_report</a></span><span class="op">(</span><span class="va">dag_confounder</span>, binary_nodes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X"</span>, <span class="st">"Z"</span><span class="op">)</span>, outcome_type <span class="op">=</span> <span class="st">"binary"</span>,</span>
 <span>              report_filename <span class="op">=</span> <span class="st">"reports/confounder_binary.Rmd"</span><span class="op">)</span></span>
 <span></span>
+<span><span class="co"># A count (Poisson) outcome: estimates are differences in mean counts. Effects on</span></span>
+<span><span class="co"># counts multiply, so smaller coefficients keep the counts realistic</span></span>
+<span><span class="fu"><a href="reference/dag_to_report.html">dag_to_report</a></span><span class="op">(</span><span class="va">dag_confounder</span>, outcome_type <span class="op">=</span> <span class="st">"poisson"</span>,</span>
+<span>              coefficients <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b_X_Y <span class="op">=</span> <span class="fl">0.5</span>, b_Z_Y <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span>,</span>
+<span>              report_filename <span class="op">=</span> <span class="st">"reports/confounder_count.Rmd"</span><span class="op">)</span></span>
+<span></span>
 <span><span class="co"># Choose the Stan backend brms uses: "cmdstanr" (default), "stanli" or "rstan"</span></span>
 <span><span class="fu"><a href="reference/dag_to_report.html">dag_to_report</a></span><span class="op">(</span><span class="va">dag_confounder</span>, brms_backend <span class="op">=</span> <span class="st">"stanli"</span>,</span>
 <span>              report_filename <span class="op">=</span> <span class="st">"reports/confounder_stanli.Rmd"</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="data-types">Data Types<a class="anchor" aria-label="anchor" href="#data-types"></a>
+</h2>
+<p>The adjustment set depends only on the DAG, but the size and scale of an effect depend on whether its variables are continuous, binary or counts. The article <a href="https://bjklab.github.io/dagon/articles/data-types.html">One DAG, different data types</a> simulates one DAG with each type of outcome, using the same path coefficients, and explains what changes: the scale of the effect, odds ratios that move without confounding, coefficient sizes for counts, and Poisson intervals that are too narrow.</p>
 </div>
 <div class="section level2">
 <h2 id="classic-dag-structures">Classic DAG Structures<a class="anchor" aria-label="anchor" href="#classic-dag-structures"></a>

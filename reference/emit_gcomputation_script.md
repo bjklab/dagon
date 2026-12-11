@@ -15,7 +15,8 @@ emit_gcomputation_script(
   outcome_column = NULL,
   is_binary_outcome = FALSE,
   include_bootstrap = TRUE,
-  n_bootstrap = 100
+  n_bootstrap = 100,
+  outcome_type = NULL
 )
 ```
 
@@ -50,7 +51,8 @@ emit_gcomputation_script(
   ([`glm()`](https://rdrr.io/r/stats/glm.html) with `family = binomial`)
   and predictions are on the probability scale, so the ATE is a risk
   difference. If `FALSE`, the outcome model is a linear regression
-  ([`lm()`](https://rdrr.io/r/stats/lm.html)).
+  ([`lm()`](https://rdrr.io/r/stats/lm.html)), unless `outcome_type`
+  says otherwise. The same as `outcome_type = "binary"`.
 
 - include_bootstrap:
 
@@ -60,6 +62,15 @@ emit_gcomputation_script(
 - n_bootstrap:
 
   Number of bootstrap replicates (default: 100, as in the book).
+
+- outcome_type:
+
+  One of `"continuous"`, `"binary"` or `"poisson"` (a count). With
+  `"poisson"`, the outcome model is a Poisson regression
+  ([`glm()`](https://rdrr.io/r/stats/glm.html) with `family = poisson`)
+  and predictions are mean counts, so the ATE is a difference in mean
+  counts. If `NULL` (the default), `is_binary_outcome` decides between
+  `"binary"` and `"continuous"`.
 
 ## Value
 
@@ -244,6 +255,39 @@ cat(emit_gcomputation_script(dag, is_binary_outcome = TRUE))
 #> bootstrap_gcomp <- function(data, indices) {
 #>   d_boot <- data[indices, ]
 #>   model <- glm(Y ~ X + Z, data = d_boot, family = binomial)
+#>   d_boot$EX1 <- predict(model, newdata = transform(d_boot, X = 1), type = "response")
+#>   d_boot$EX0 <- predict(model, newdata = transform(d_boot, X = 0), type = "response")
+#>   return(with(d_boot, mean(EX1) - mean(EX0)))
+#> }
+#> 
+#> boot_res <- boot(data = d, statistic = bootstrap_gcomp, R = n_bootstrap)
+#> boot_ci_res <- boot.ci(boot_res, type = 'norm')
+#> print(boot_ci_res)
+
+# Count outcome: the ATE is a difference in mean counts
+cat(emit_gcomputation_script(dag, outcome_type = "poisson"))
+#> # ==========================================================================
+#> # G-Computation Causal Effect Estimation
+#> # Conventions from Section 3.2 of 'The Data Analyst's Guide to Cause and Effect'
+#> # ==========================================================================
+#> 
+#> # Focal Exposure: X | Focal Outcome: Y
+#> # Adjustment Set: Z
+#> 
+#> # --- 1. Point Estimation via Potential Outcomes ---
+#> outcome_model <- glm(Y ~ X + Z, data = d, family = poisson)
+#> d$EX1 <- predict(outcome_model, newdata = transform(d, X = 1), type = "response")
+#> d$EX0 <- predict(outcome_model, newdata = transform(d, X = 0), type = "response")
+#> ate_point_estimate <- with(d, mean(EX1) - mean(EX0))
+#> cat('Estimated Marginal ATE (G-computation):', ate_point_estimate, '\n')
+#> 
+#> # --- 2. Bootstrapped Confidence Interval (Section 3.2.1) ---
+#> library(boot)
+#> n_bootstrap <- 100
+#> 
+#> bootstrap_gcomp <- function(data, indices) {
+#>   d_boot <- data[indices, ]
+#>   model <- glm(Y ~ X + Z, data = d_boot, family = poisson)
 #>   d_boot$EX1 <- predict(model, newdata = transform(d_boot, X = 1), type = "response")
 #>   d_boot$EX0 <- predict(model, newdata = transform(d_boot, X = 0), type = "response")
 #>   return(with(d_boot, mean(EX1) - mean(EX0)))

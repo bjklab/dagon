@@ -8,10 +8,12 @@ in McElreath's 'rethinking' package
 (<https://github.com/rmcelreath/rethinking>): variables are simulated in
 topological order, each causal path gets a named coefficient
 (`b_<parent>_<child>`), continuous variables receive additive Gaussian
-noise, and binary variables are drawn with
+noise, binary variables are drawn with
 [`stats::rbinom()`](https://rdrr.io/r/stats/Binomial.html) using
 [`stats::plogis()`](https://rdrr.io/r/stats/Logistic.html) as the
-inverse link.
+inverse link, and counts are drawn with
+[`stats::rpois()`](https://rdrr.io/r/stats/Poisson.html) using
+[`exp()`](https://rdrr.io/r/base/Log.html) as the inverse link.
 
 ## Usage
 
@@ -21,8 +23,9 @@ dag_to_sim_script(
   n = 10000,
   seed = 16,
   binary_nodes = character(0),
-  outcome_type = c("both", "continuous", "binary"),
-  coefficients = NULL
+  outcome_type = c("both", "continuous", "binary", "poisson"),
+  coefficients = NULL,
+  poisson_nodes = character(0)
 )
 ```
 
@@ -47,10 +50,11 @@ dag_to_sim_script(
 
 - outcome_type:
 
-  One of `"both"`, `"continuous"`, or `"binary"`. Controls how
-  designated outcomes are simulated. With `"both"`, each outcome `Y` is
-  written twice: as `Y_cont` (continuous) and `Y_bin` (binary); if `Y`
-  has descendants in the DAG, they are simulated from `Y_cont`.
+  One of `"both"`, `"continuous"`, `"binary"`, or `"poisson"` (a count).
+  Controls how designated outcomes are simulated. With `"both"`, each
+  outcome `Y` is written twice: as `Y_cont` (continuous) and `Y_bin`
+  (binary); if `Y` has descendants in the DAG, they are simulated from
+  `Y_cont`.
 
 - coefficients:
 
@@ -61,6 +65,13 @@ dag_to_sim_script(
   finite number. Paths not listed keep the default coefficient of 1. A
   name that does not match a directed path in the DAG is an error.
 
+- poisson_nodes:
+
+  Character vector of variable names to treat as counts, drawn from a
+  Poisson distribution. An outcome listed here is a count even with
+  `outcome_type = "both"` or `"continuous"`. A variable cannot be in
+  both `binary_nodes` and `poisson_nodes`.
+
 ## Value
 
 A single character string containing the executable R simulation script.
@@ -69,7 +80,16 @@ Use [`cat()`](https://rdrr.io/r/base/cat.html) to print it,
 `eval(parse(text = ...))` to run it; running it creates a data frame
 `d`.
 
-## Details
+## Count (Poisson) variables
+
+A variable's parents act on a count through its log mean, so their
+effects multiply: with a path coefficient of 1 (the default), a one-unit
+increase in a parent multiplies the mean count by `exp(1)`, about 2.7.
+Coefficients of 0.5 or less usually give more realistic counts. A count
+that affects another count can make it extremely large, so a warning is
+given when that effect, directly and through continuous variables, is
+above 0.25 (the sum over those paths of the product of their
+coefficients); set smaller ones with `coefficients`.
 
 Outcomes are taken from variables marked `[outcome]` in the DAG; if none
 are marked, sink nodes (nodes with no outgoing directed edges) are
@@ -417,6 +437,44 @@ cat(dag_to_sim_script(mediator_dag, n = 1000,
 #>   M = M,
 #>   Y_cont = Y_cont,
 #>   Y_bin = Y_bin
+#> )
+#> 
+#> # Preview simulated data
+#> head(d)
+
+# A count outcome and a count confounder, with smaller coefficients
+cat(dag_to_sim_script("dag { X [exposure]; Y [outcome]; Z -> X; Z -> Y; X -> Y }",
+                      n = 1000, binary_nodes = "X", poisson_nodes = "Z",
+                      outcome_type = "poisson",
+                      coefficients = list(b_X_Y = 0.5, b_Z_Y = 0.2, b_Z_X = 0.3)))
+#> # ==========================================================================
+#> # Synthetic Data Simulation from DAG
+#> # Conventions from 'The Data Analyst's Guide to Cause and Effect'
+#> # ==========================================================================
+#> 
+#> set.seed(16)
+#> n <- 1000
+#> 
+#> # --- 1. Path Coefficients ---
+#> b_Z_X <- 0.3
+#> b_X_Y <- 0.5
+#> b_Z_Y <- 0.2
+#> 
+#> # --- 2. Data Generation in Topological Order ---
+#> # Exogenous count variable: Z
+#> Z <- rpois(n, lambda = 1)
+#> 
+#> # Endogenous binary variable: X (using plogis)
+#> X <- rbinom(n, size = 1, prob = plogis(0.5 + Z * b_Z_X))
+#> 
+#> # Endogenous count variable: Y (Poisson, using exp)
+#> Y <- rpois(n, lambda = exp(0.5 + X * b_X_Y + Z * b_Z_Y))
+#> 
+#> # --- 3. Assemble Data Frame ---
+#> d <- data.frame(
+#>   Z = Z,
+#>   X = X,
+#>   Y = Y
 #> )
 #> 
 #> # Preview simulated data

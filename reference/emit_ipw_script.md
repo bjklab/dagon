@@ -16,7 +16,8 @@ emit_ipw_script(
   stabilized = TRUE,
   is_binary_outcome = FALSE,
   include_bootstrap = TRUE,
-  n_bootstrap = 100
+  n_bootstrap = 100,
+  outcome_type = NULL
 )
 ```
 
@@ -58,7 +59,8 @@ emit_ipw_script(
   `family = quasibinomial`, so `ipw_estimate` is a marginal log odds
   ratio. If `FALSE`, the MSM is a weighted
   [`lm()`](https://rdrr.io/r/stats/lm.html), so `ipw_estimate` is the
-  average treatment effect on the outcome's scale.
+  average treatment effect on the outcome's scale, unless `outcome_type`
+  says otherwise. The same as `outcome_type = "binary"`.
 
 - include_bootstrap:
 
@@ -68,6 +70,16 @@ emit_ipw_script(
 - n_bootstrap:
 
   Number of bootstrap replicates (default: 100, as in the book).
+
+- outcome_type:
+
+  One of `"continuous"`, `"binary"` or `"poisson"` (a count). With
+  `"poisson"`, the MSM is a weighted
+  [`glm()`](https://rdrr.io/r/stats/glm.html) with
+  `family = quasipoisson`, so `ipw_estimate` is a marginal log rate
+  ratio; the script also stores the difference in mean counts as
+  `ipw_difference`. If `NULL` (the default), `is_binary_outcome` decides
+  between `"binary"` and `"continuous"`.
 
 ## Value
 
@@ -267,6 +279,54 @@ cat(emit_ipw_script(dag, stabilized = FALSE, is_binary_outcome = TRUE))
 #>   d_boot$pX <- predict(treatment_model, type = 'response')
 #>   d_boot$w_boot <- with(d_boot, ifelse(X == 1, 1 / pX, 1 / (1 - pX)))
 #>   fit <- glm(Y ~ X, data = d_boot, weights = w_boot, family = quasibinomial)
+#>   return(coef(fit)[['X']])
+#> }
+#> 
+#> boot_res <- boot(data = d, statistic = bootstrap_ipw, R = n_bootstrap)
+#> boot_ci_res <- boot.ci(boot_res, type = 'norm')
+#> print(boot_ci_res)
+
+# Count outcome: a marginal log rate ratio and a difference in mean counts
+cat(emit_ipw_script(dag, outcome_type = "poisson"))
+#> # ==========================================================================
+#> # Inverse Probability Weighting (IPW) Estimation
+#> # Conventions from Section 3.1 of 'The Data Analyst's Guide to Cause and Effect'
+#> # ==========================================================================
+#> 
+#> # Focal Exposure: X | Focal Outcome: Y
+#> # Confounders to Balance: Z
+#> 
+#> # --- 1. Propensity Score and Weight Calculation ---
+#> # Stabilized weights: numerator modeled unconditionally (Section 3.1)
+#> treatment_model <- glm(X ~ Z, data = d, family = binomial)
+#> d$pX <- predict(treatment_model, type = 'response')
+#> numerator_model <- glm(X ~ 1, data = d, family = binomial)
+#> d$pnX <- predict(numerator_model, type = 'response')
+#> d$sw <- with(d, ifelse(X == 1, pnX / pX, (1 - pnX) / (1 - pX)))
+#> 
+#> # --- 2. Weighted Marginal Structural Model ---
+#> # (model-based standard errors ignore weight estimation; see bootstrap below)
+#> msm_fit <- glm(Y ~ X, data = d, weights = sw, family = quasipoisson)
+#> summary(msm_fit)
+#> ipw_estimate <- coef(msm_fit)[['X']]
+#> cat('Estimated marginal log rate ratio (IPW):', ipw_estimate, '\n')
+#> # The same model's difference in mean counts
+#> ipw_means <- predict(msm_fit, newdata = data.frame(X = c(0, 1)), type = 'response')
+#> ipw_difference <- ipw_means[[2]] - ipw_means[[1]]
+#> cat('Estimated difference in mean counts (IPW):', ipw_difference, '\n')
+#> 
+#> # --- 3. Bootstrapping IPW (Section 3.1.1) ---
+#> library(boot)
+#> n_bootstrap <- 100
+#> 
+#> bootstrap_ipw <- function(data, indices) {
+#>   d_boot <- data[indices, ]
+#>   treatment_model <- glm(X ~ Z, data = d_boot, family = binomial)
+#>   d_boot$pX <- predict(treatment_model, type = 'response')
+#>   numerator_model <- glm(X ~ 1, data = d_boot, family = binomial)
+#>   d_boot$pnX <- predict(numerator_model, type = 'response')
+#>   d_boot$w_boot <- with(d_boot, ifelse(X == 1, pnX / pX, (1 - pnX) / (1 - pX)))
+#>   fit <- glm(Y ~ X, data = d_boot, weights = w_boot, family = quasipoisson)
 #>   return(coef(fit)[['X']])
 #> }
 #> 

@@ -1,5 +1,39 @@
 # Changelog
 
+## dagon 0.2.4
+
+### New features
+
+- Count (Poisson) variables can be simulated and analysed:
+
+  - [`dag_to_sim_script()`](https://bjklab.github.io/dagon/reference/dag_to_sim_script.md)
+    has a new `poisson_nodes` argument, and `outcome_type = "poisson"`
+    for a count outcome. Counts are drawn with
+    [`rpois()`](https://rdrr.io/r/stats/Poisson.html) and a log link. It
+    warns when one count affects another by more than 0.25 on the log
+    scale, which can make it extremely large.
+  - [`emit_gcomputation_script()`](https://bjklab.github.io/dagon/reference/emit_gcomputation_script.md)
+    and
+    [`emit_ipw_script()`](https://bjklab.github.io/dagon/reference/emit_ipw_script.md)
+    have a new `outcome_type` argument: `"continuous"`, `"binary"` or
+    `"poisson"`. For a count outcome, G-computation gives a difference
+    in mean counts, and IPW gives a marginal log rate ratio
+    (`ipw_estimate`) and a difference in mean counts (`ipw_difference`).
+    `is_binary_outcome` still works.
+  - [`dag_to_report()`](https://bjklab.github.io/dagon/reference/dag_to_report.md)
+    has the same `poisson_nodes` and `outcome_type = "poisson"`, with
+    Poisson regression and *brms* models, and every estimate given as a
+    difference in mean counts. Inverse probability weighting still needs
+    a binary exposure, so it is left out for a count exposure. Counts
+    too large to model give an error before the report is written.
+
+- A new vignette,
+  [`vignette("data-types")`](https://bjklab.github.io/dagon/articles/data-types.md),
+  simulates one DAG with a continuous, a binary and a count outcome,
+  using the same path coefficients, and explains how the data type
+  changes the effect’s size and scale, the choice of model, odds ratios,
+  coefficient sizes for counts, and the intervals from Poisson models.
+
 ## dagon 0.2.3
 
 ### New features
