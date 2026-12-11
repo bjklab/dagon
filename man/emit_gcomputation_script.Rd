@@ -11,7 +11,8 @@ emit_gcomputation_script(
   outcome_column = NULL,
   is_binary_outcome = FALSE,
   include_bootstrap = TRUE,
-  n_bootstrap = 100
+  n_bootstrap = 100,
+  outcome_type = NULL
 )
 }
 \arguments{
@@ -33,13 +34,20 @@ columns \verb{<outcome>_cont} and \verb{<outcome>_bin}. If \code{NULL} (the defa
 \item{is_binary_outcome}{Logical. If \code{TRUE}, the outcome model is a logistic
 regression (\code{glm()} with \code{family = binomial}) and predictions are on the
 probability scale, so the ATE is a risk difference. If \code{FALSE}, the
-outcome model is a linear regression (\code{lm()}).}
+outcome model is a linear regression (\code{lm()}), unless \code{outcome_type} says
+otherwise. The same as \code{outcome_type = "binary"}.}
 
 \item{include_bootstrap}{Logical. If \code{TRUE}, the script also computes a
 bootstrapped confidence interval with the 'boot' package.}
 
 \item{n_bootstrap}{Number of bootstrap replicates (default: 100, as in the
 book).}
+
+\item{outcome_type}{One of \code{"continuous"}, \code{"binary"} or \code{"poisson"} (a
+count). With \code{"poisson"}, the outcome model is a Poisson regression
+(\code{glm()} with \code{family = poisson}) and predictions are mean counts, so the
+ATE is a difference in mean counts. If \code{NULL} (the default),
+\code{is_binary_outcome} decides between \code{"binary"} and \code{"continuous"}.}
 }
 \value{
 A single character string containing the executable R estimation
@@ -101,6 +109,9 @@ eval(parse(text = gcomp_code), envir = env)
 
 # Binary outcome with a bootstrapped confidence interval
 cat(emit_gcomputation_script(dag, is_binary_outcome = TRUE))
+
+# Count outcome: the ATE is a difference in mean counts
+cat(emit_gcomputation_script(dag, outcome_type = "poisson"))
 
 # --- More example DAGs ---
 mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"

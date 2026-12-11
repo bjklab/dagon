@@ -99,3 +99,28 @@ test_that("invalid arguments are rejected", {
   expect_error(emit_gcomputation_script(confounded_dag, outcome_column = 1),
                "outcome_column")
 })
+
+test_that("a count outcome gives a difference in mean counts", {
+  s <- emit_gcomputation_script(confounded_dag, outcome_type = "poisson",
+                                n_bootstrap = 20)
+  expect_match(s, "outcome_model <- glm(Y ~ X + Z, data = d, family = poisson)", fixed = TRUE)
+  expect_match(s, "model <- glm(Y ~ X + Z, data = d_boot, family = poisson)", fixed = TRUE)
+  env <- simulate(confounded_dag, n = 10000, seed = 1, binary_nodes = "X",
+                  outcome_type = "poisson",
+                  coefficients = list(b_X_Y = 0.5, b_Z_Y = 0.3))
+  run_in(s, env)
+  # With Z ~ N(0, 1): E[exp(0.3 Z)] = exp(0.3^2 / 2)
+  truth <- (exp(1) - exp(0.5)) * exp(0.3^2 / 2)
+  expect_lt(abs(env$ate_point_estimate - truth), 0.12)
+})
+
+test_that("outcome_type and is_binary_outcome agree", {
+  expect_identical(emit_gcomputation_script(confounded_dag, outcome_type = "binary"),
+                   emit_gcomputation_script(confounded_dag, is_binary_outcome = TRUE))
+  expect_identical(emit_gcomputation_script(confounded_dag, outcome_type = "continuous"),
+                   emit_gcomputation_script(confounded_dag))
+  expect_error(emit_gcomputation_script(confounded_dag, is_binary_outcome = TRUE,
+                                        outcome_type = "poisson"), "conflicts")
+  expect_error(emit_gcomputation_script(confounded_dag, outcome_type = "both"),
+               "outcome_type")
+})

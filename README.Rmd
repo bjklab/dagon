@@ -13,12 +13,12 @@ It includes:
 + `plot_dag_custom()`, which plots a DAG with observed variables as plain letters and unobserved (latent) variables as circled letters, on a blank white background, with node names such as `M_p_tp1` or `mu_p` drawn with subscripts and Greek letters
 + `plot_dag_effect()`, which draws a DAG with an effect of the exposure on the outcome on the edges of its causal paths: blue for positive, red for negative, and wider for larger effects (`plot_dag_custom()` can do the same for any edges with its `edge_values` argument)
 + `format_node_label()` and `format_formula_label()`, which turn node names and model formulas into plotmath labels: underscores become subscripts (`M_p_t` is drawn as M<sub>p,t</sub>), a trailing `p1` or `m1` in a subscript becomes +1 or −1 (`M_p_tp1` is drawn as M<sub>p,t+1</sub>), and Greek letter names become Greek letters; `format_node_html()` makes the same labels as HTML, for tables
-+ `dag_to_sim_script()`, which writes an executable R script that simulates synthetic data from a DAG in topological order, with named path coefficients (1 by default, or set with a named list), Gaussian noise for continuous variables, and `plogis()` for binary variables
-+ `emit_gcomputation_script()`, which writes an executable R script that estimates the average treatment effect of an exposure on an outcome by G-computation, adjusting for a minimal adjustment set from the DAG, with an optional bootstrapped confidence interval (Section 3.2)
-+ `emit_ipw_script()`, which writes an executable R script that estimates the effect of a binary exposure on an outcome by inverse probability weighting, with stabilized or unstabilized weights from a propensity score model on a minimal adjustment set, a weighted marginal structural model, and an optional bootstrapped confidence interval (Section 3.1)
++ `dag_to_sim_script()`, which writes an executable R script that simulates synthetic data from a DAG in topological order, with named path coefficients (1 by default, or set with a named list), Gaussian noise for continuous variables, `plogis()` for binary variables, and Poisson counts with a log link
++ `emit_gcomputation_script()`, which writes an executable R script that estimates the average treatment effect of an exposure on a continuous, binary or count (Poisson) outcome by G-computation, adjusting for a minimal adjustment set from the DAG, with an optional bootstrapped confidence interval (Section 3.2)
++ `emit_ipw_script()`, which writes an executable R script that estimates the effect of a binary exposure on a continuous, binary or count outcome by inverse probability weighting, with stabilized or unstabilized weights from a propensity score model on a minimal adjustment set, a weighted marginal structural model, and an optional bootstrapped confidence interval (Section 3.1)
 + `dag_paths_table()`, which lists every path between two variables in a DAG as a *gt* table, marking each path as open or closed either without adjustment or after conditioning on an adjustment set, with open paths highlighted and node names formatted with subscripts and Greek letters (`node_labels = TRUE`)
 + `save_gt_table()`, which saves a *gt* table, such as one from `dag_paths_table()`, as png and as a pdf cropped to the table
-+ `dag_to_report()`, which writes an R Markdown report for a DAG that works through all of the functions above, from drawing the DAG to simulating data with your path coefficients, binary nodes and outcome type, and comparing frequentist and Bayesian (*brms*) estimates with the true effect
++ `dag_to_report()`, which writes an R Markdown report for a DAG that works through all of the functions above, from drawing the DAG to simulating data with your path coefficients, binary and count nodes, and outcome type, and comparing frequentist and Bayesian (*brms*) estimates with the true effect
 
 
 ## Website
@@ -187,10 +187,20 @@ rmarkdown::render(report)
 dag_to_report(dag_confounder, binary_nodes = c("X", "Z"), outcome_type = "binary",
               report_filename = "reports/confounder_binary.Rmd")
 
+# A count (Poisson) outcome: estimates are differences in mean counts. Effects on
+# counts multiply, so smaller coefficients keep the counts realistic
+dag_to_report(dag_confounder, outcome_type = "poisson",
+              coefficients = list(b_X_Y = 0.5, b_Z_Y = 0.3),
+              report_filename = "reports/confounder_count.Rmd")
+
 # Choose the Stan backend brms uses: "cmdstanr" (default), "stanli" or "rstan"
 dag_to_report(dag_confounder, brms_backend = "stanli",
               report_filename = "reports/confounder_stanli.Rmd")
 ```
+
+## Data Types
+
+The adjustment set depends only on the DAG, but the size and scale of an effect depend on whether its variables are continuous, binary or counts. The article [One DAG, different data types](https://bjklab.github.io/dagon/articles/data-types.html) simulates one DAG with each type of outcome, using the same path coefficients, and explains what changes: the scale of the effect, odds ratios that move without confounding, coefficient sizes for counts, and Poisson intervals that are too narrow.
 
 ## Classic DAG Structures
 

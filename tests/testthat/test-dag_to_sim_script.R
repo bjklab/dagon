@@ -128,3 +128,55 @@ test_that("invalid coefficients give informative errors", {
   expect_error(dag_to_sim_script(dag, coefficients = "b_X_Y"),
                "named list or named numeric vector")
 })
+
+test_that("poisson_nodes and outcome_type = \"poisson\" simulate counts", {
+  dag <- "dag { X [exposure]; Y [outcome]; Z -> X; Z -> Y; X -> Y }"
+  s <- dag_to_sim_script(dag, n = 20000, binary_nodes = "X", poisson_nodes = "Z",
+                         outcome_type = "poisson",
+                         coefficients = list(b_X_Y = 0.5, b_Z_Y = 0.2))
+  expect_match(s, "Z <- rpois(n, lambda = 1)", fixed = TRUE)
+  expect_match(s, "Y <- rpois(n, lambda = exp(0.5 + ", fixed = TRUE)
+  d <- run_script(s)$d
+  expect_named(d, c("Z", "X", "Y"))
+  expect_true(all(d$Y >= 0 & d$Y %% 1 == 0))
+  b <- coef(glm(Y ~ X + Z, data = d, family = poisson))
+  expect_equal(unname(b), c(0.5, 0.5, 0.2), tolerance = 0.06)
+})
+
+test_that("an outcome in poisson_nodes is a count for the default outcome_type", {
+  d <- run_script(dag_to_sim_script("dag { X -> Y }", n = 50, poisson_nodes = "Y"))$d
+  expect_named(d, c("X", "Y"))
+  expect_true(all(d$Y %% 1 == 0))
+})
+
+test_that("conflicting or invalid count settings give informative errors", {
+  dag <- "dag { X -> Y }"
+  expect_error(dag_to_sim_script(dag, poisson_nodes = 1), "poisson_nodes")
+  expect_error(dag_to_sim_script(dag, binary_nodes = "X", poisson_nodes = "X"),
+               "In both")
+  expect_error(dag_to_sim_script(dag, outcome_type = "binary", poisson_nodes = "Y"),
+               "conflicts with `poisson_nodes`")
+  expect_error(dag_to_sim_script(dag, outcome_type = "poisson", binary_nodes = "Y"),
+               "conflicts with `binary_nodes`")
+  expect_warning(dag_to_sim_script(dag, poisson_nodes = "Q"), "not found in DAG: Q")
+})
+
+test_that("a count with a large effect on another count gives a warning", {
+  dag <- "dag { X -> M -> Y }"
+  expect_warning(dag_to_sim_script(dag, poisson_nodes = "M", outcome_type = "poisson"),
+                 "M on Y")
+  expect_no_warning(dag_to_sim_script(dag, poisson_nodes = "M", outcome_type = "poisson",
+                                      coefficients = list(b_M_Y = 0.2)))
+  # Negative effects cannot make the counts explode
+  expect_no_warning(dag_to_sim_script(dag, poisson_nodes = "M", outcome_type = "poisson",
+                                      coefficients = list(b_M_Y = -1)))
+  expect_no_warning(dag_to_sim_script(dag, poisson_nodes = "M"))
+  # Effects through a continuous variable count, adding up over paths, but a
+  # binary variable in between is bounded
+  dag2 <- "dag { X -> M -> Y; X -> Y }"
+  b <- list(b_X_Y = 0.2, b_M_Y = 0.2)
+  expect_warning(dag_to_sim_script(dag2, poisson_nodes = "X", outcome_type = "poisson",
+                                   coefficients = b), "X on Y")
+  expect_no_warning(dag_to_sim_script(dag2, poisson_nodes = "X", binary_nodes = "M",
+                                      outcome_type = "poisson", coefficients = b))
+})

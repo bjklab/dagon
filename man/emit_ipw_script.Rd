@@ -12,7 +12,8 @@ emit_ipw_script(
   stabilized = TRUE,
   is_binary_outcome = FALSE,
   include_bootstrap = TRUE,
-  n_bootstrap = 100
+  n_bootstrap = 100,
+  outcome_type = NULL
 )
 }
 \arguments{
@@ -39,13 +40,21 @@ the exposure received. If \code{FALSE}, it computes unstabilized weights (\code{
 \item{is_binary_outcome}{Logical. If \code{TRUE}, the MSM is a weighted
 \code{glm()} with \code{family = quasibinomial}, so \code{ipw_estimate} is a marginal
 log odds ratio. If \code{FALSE}, the MSM is a weighted \code{lm()}, so \code{ipw_estimate}
-is the average treatment effect on the outcome's scale.}
+is the average treatment effect on the outcome's scale, unless
+\code{outcome_type} says otherwise. The same as \code{outcome_type = "binary"}.}
 
 \item{include_bootstrap}{Logical. If \code{TRUE}, the script also computes a
 bootstrapped confidence interval with the 'boot' package.}
 
 \item{n_bootstrap}{Number of bootstrap replicates (default: 100, as in the
 book).}
+
+\item{outcome_type}{One of \code{"continuous"}, \code{"binary"} or \code{"poisson"} (a
+count). With \code{"poisson"}, the MSM is a weighted \code{glm()} with
+\code{family = quasipoisson}, so \code{ipw_estimate} is a marginal log rate ratio;
+the script also stores the difference in mean counts as
+\code{ipw_difference}. If \code{NULL} (the default), \code{is_binary_outcome} decides
+between \code{"binary"} and \code{"continuous"}.}
 }
 \value{
 A single character string containing the executable R estimation
@@ -111,6 +120,9 @@ env$ipw_estimate
 
 # Unstabilized weights, binary outcome, bootstrapped confidence interval
 cat(emit_ipw_script(dag, stabilized = FALSE, is_binary_outcome = TRUE))
+
+# Count outcome: a marginal log rate ratio and a difference in mean counts
+cat(emit_ipw_script(dag, outcome_type = "poisson"))
 
 # --- More example DAGs ---
 mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"

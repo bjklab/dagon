@@ -9,8 +9,9 @@ dag_to_sim_script(
   n = 10000,
   seed = 16,
   binary_nodes = character(0),
-  outcome_type = c("both", "continuous", "binary"),
-  coefficients = NULL
+  outcome_type = c("both", "continuous", "binary", "poisson"),
+  coefficients = NULL,
+  poisson_nodes = character(0)
 )
 }
 \arguments{
@@ -23,10 +24,11 @@ dagitty syntax.}
 
 \item{binary_nodes}{Character vector of variable names to treat as binary.}
 
-\item{outcome_type}{One of \code{"both"}, \code{"continuous"}, or \code{"binary"}. Controls
-how designated outcomes are simulated. With \code{"both"}, each outcome \code{Y} is
-written twice: as \code{Y_cont} (continuous) and \code{Y_bin} (binary); if \code{Y} has
-descendants in the DAG, they are simulated from \code{Y_cont}.}
+\item{outcome_type}{One of \code{"both"}, \code{"continuous"}, \code{"binary"}, or
+\code{"poisson"} (a count). Controls how designated outcomes are simulated.
+With \code{"both"}, each outcome \code{Y} is written twice: as \code{Y_cont}
+(continuous) and \code{Y_bin} (binary); if \code{Y} has descendants in the DAG,
+they are simulated from \code{Y_cont}.}
 
 \item{coefficients}{Optional named list (or named numeric vector) of path
 coefficients. Each name is either the coefficient's name in the script,
@@ -34,6 +36,11 @@ coefficients. Each name is either the coefficient's name in the script,
 \code{"<parent> -> <child>"} (e.g. \code{"X -> Y"}); each value is a single finite
 number. Paths not listed keep the default coefficient of 1. A name that
 does not match a directed path in the DAG is an error.}
+
+\item{poisson_nodes}{Character vector of variable names to treat as counts,
+drawn from a Poisson distribution. An outcome listed here is a count
+even with \code{outcome_type = "both"} or \code{"continuous"}. A variable cannot be
+in both \code{binary_nodes} and \code{poisson_nodes}.}
 }
 \value{
 A single character string containing the executable R simulation
@@ -49,14 +56,26 @@ McElreath's 'rethinking' package
 (\url{https://github.com/rmcelreath/rethinking}): variables are simulated in
 topological order, each causal path gets a named coefficient
 (\verb{b_<parent>_<child>}), continuous variables receive additive Gaussian
-noise, and binary variables are drawn with \code{\link[stats:rbinom]{stats::rbinom()}} using
-\code{\link[stats:plogis]{stats::plogis()}} as the inverse link.
+noise, binary variables are drawn with \code{\link[stats:rbinom]{stats::rbinom()}} using
+\code{\link[stats:plogis]{stats::plogis()}} as the inverse link, and counts are drawn with
+\code{\link[stats:rpois]{stats::rpois()}} using \code{\link[=exp]{exp()}} as the inverse link.
 }
-\details{
+\section{Count (Poisson) variables}{
+
+A variable's parents act on a count through its log mean, so their effects
+multiply: with a path coefficient of 1 (the default), a one-unit increase
+in a parent multiplies the mean count by \code{exp(1)}, about 2.7. Coefficients
+of 0.5 or less usually give more realistic counts. A count that affects
+another count can make it extremely large, so a warning is given when that
+effect, directly and through continuous variables, is above 0.25 (the sum
+over those paths of the product of their coefficients); set smaller ones
+with \code{coefficients}.
+
 Outcomes are taken from variables marked \verb{[outcome]} in the DAG; if none are
 marked, sink nodes (nodes with no outgoing directed edges) are treated as
 outcomes.
 }
+
 \examples{
 # 1. Define DAG with dagitty syntax (declaring U as unobserved/latent)
 dag_example <- dagitty::dagitty("dag {
@@ -115,6 +134,12 @@ cat(dag_to_sim_script(m_bias_dag, n = 1000, outcome_type = "continuous"))
 cat(dag_to_sim_script(mediator_dag, n = 1000,
                       coefficients = list(b_X_M = 0.5, "M -> Y" = 2,
                                           b_X_Y = -0.25)))
+
+# A count outcome and a count confounder, with smaller coefficients
+cat(dag_to_sim_script("dag { X [exposure]; Y [outcome]; Z -> X; Z -> Y; X -> Y }",
+                      n = 1000, binary_nodes = "X", poisson_nodes = "Z",
+                      outcome_type = "poisson",
+                      coefficients = list(b_X_Y = 0.5, b_Z_Y = 0.2, b_Z_X = 0.3)))
 
 }
 \references{

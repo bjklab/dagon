@@ -26,8 +26,8 @@ as_dagitty <- function(dag) {
 # adjustment set. Returns the resolved names, the adjustment variables, and
 # header comment lines for the generated script.
 prepare_estimation <- function(dag, exposure, outcome, outcome_column,
-                               is_binary_outcome, include_bootstrap,
-                               n_bootstrap, set_label) {
+                               is_binary_outcome, outcome_type,
+                               include_bootstrap, n_bootstrap, set_label) {
 
   dag <- as_dagitty(dag)
 
@@ -36,6 +36,19 @@ prepare_estimation <- function(dag, exposure, outcome, outcome_column,
 
   if (!is_flag(is_binary_outcome)) {
     stop("`is_binary_outcome` must be TRUE or FALSE.", call. = FALSE)
+  }
+  # `is_binary_outcome = TRUE` is the older way to say `outcome_type = "binary"`
+  if (is.null(outcome_type)) {
+    outcome_type <- if (is_binary_outcome) "binary" else "continuous"
+  }
+  outcome_types <- c("continuous", "binary", "poisson")
+  if (!is_name(outcome_type) || !outcome_type %in% outcome_types) {
+    stop("`outcome_type` must be \"continuous\", \"binary\" or \"poisson\".",
+         call. = FALSE)
+  }
+  if (is_binary_outcome && outcome_type != "binary") {
+    stop("`is_binary_outcome = TRUE` conflicts with `outcome_type = \"",
+         outcome_type, "\"`. Use `outcome_type` alone.", call. = FALSE)
   }
   if (!is_flag(include_bootstrap)) {
     stop("`include_bootstrap` must be TRUE or FALSE.", call. = FALSE)
@@ -97,7 +110,7 @@ prepare_estimation <- function(dag, exposure, outcome, outcome_column,
   }
 
   list(exposure = exposure, outcome = outcome, outcome_column = outcome_column,
-       adj_vars = adj_vars, header = header)
+       outcome_type = outcome_type, adj_vars = adj_vars, header = header)
 }
 
 
@@ -560,8 +573,19 @@ format_coefficient <- function(x) {
 #' (<https://github.com/rmcelreath/rethinking>): variables are simulated in
 #' topological order, each causal path gets a named coefficient
 #' (`b_<parent>_<child>`), continuous variables receive additive Gaussian
-#' noise, and binary variables are drawn with [stats::rbinom()] using
-#' [stats::plogis()] as the inverse link.
+#' noise, binary variables are drawn with [stats::rbinom()] using
+#' [stats::plogis()] as the inverse link, and counts are drawn with
+#' [stats::rpois()] using [exp()] as the inverse link.
+#'
+#' @section Count (Poisson) variables:
+#' A variable's parents act on a count through its log mean, so their effects
+#' multiply: with a path coefficient of 1 (the default), a one-unit increase
+#' in a parent multiplies the mean count by `exp(1)`, about 2.7. Coefficients
+#' of 0.5 or less usually give more realistic counts. A count that affects
+#' another count can make it extremely large, so a warning is given when that
+#' effect, directly and through continuous variables, is above 0.25 (the sum
+#' over those paths of the product of their coefficients); set smaller ones
+#' with `coefficients`.
 #'
 #' Outcomes are taken from variables marked `[outcome]` in the DAG; if none are
 #' marked, sink nodes (nodes with no outgoing directed edges) are treated as
@@ -572,16 +596,21 @@ format_coefficient <- function(x) {
 #' @param n Sample size to include in the generated script (default: 1e4).
 #' @param seed Random seed to set in the generated script (default: 16).
 #' @param binary_nodes Character vector of variable names to treat as binary.
-#' @param outcome_type One of `"both"`, `"continuous"`, or `"binary"`. Controls
-#'   how designated outcomes are simulated. With `"both"`, each outcome `Y` is
-#'   written twice: as `Y_cont` (continuous) and `Y_bin` (binary); if `Y` has
-#'   descendants in the DAG, they are simulated from `Y_cont`.
+#' @param outcome_type One of `"both"`, `"continuous"`, `"binary"`, or
+#'   `"poisson"` (a count). Controls how designated outcomes are simulated.
+#'   With `"both"`, each outcome `Y` is written twice: as `Y_cont`
+#'   (continuous) and `Y_bin` (binary); if `Y` has descendants in the DAG,
+#'   they are simulated from `Y_cont`.
 #' @param coefficients Optional named list (or named numeric vector) of path
 #'   coefficients. Each name is either the coefficient's name in the script,
 #'   `b_<parent>_<child>` (e.g. `b_X_Y`), or the path itself,
 #'   `"<parent> -> <child>"` (e.g. `"X -> Y"`); each value is a single finite
 #'   number. Paths not listed keep the default coefficient of 1. A name that
 #'   does not match a directed path in the DAG is an error.
+#' @param poisson_nodes Character vector of variable names to treat as counts,
+#'   drawn from a Poisson distribution. An outcome listed here is a count
+#'   even with `outcome_type = "both"` or `"continuous"`. A variable cannot be
+#'   in both `binary_nodes` and `poisson_nodes`.
 #'
 #' @references
 #' Bendixen T, Purzycki BG (2026). *The Data Analyst's Guide to Cause and
@@ -656,13 +685,21 @@ format_coefficient <- function(x) {
 #'                       coefficients = list(b_X_M = 0.5, "M -> Y" = 2,
 #'                                           b_X_Y = -0.25)))
 #'
+#' # A count outcome and a count confounder, with smaller coefficients
+#' cat(dag_to_sim_script("dag { X [exposure]; Y [outcome]; Z -> X; Z -> Y; X -> Y }",
+#'                       n = 1000, binary_nodes = "X", poisson_nodes = "Z",
+#'                       outcome_type = "poisson",
+#'                       coefficients = list(b_X_Y = 0.5, b_Z_Y = 0.2, b_Z_X = 0.3)))
+#'
 #' @export
 dag_to_sim_script <- function(dag,
                               n = 10000,
                               seed = 16,
                               binary_nodes = character(0),
-                              outcome_type = c("both", "continuous", "binary"),
-                              coefficients = NULL) {
+                              outcome_type = c("both", "continuous", "binary",
+                                               "poisson"),
+                              coefficients = NULL,
+                              poisson_nodes = character(0)) {
 
   dag <- as_dagitty(dag)
   outcome_type <- match.arg(outcome_type)
@@ -677,9 +714,22 @@ dag_to_sim_script <- function(dag,
   if (!is.character(binary_nodes)) {
     stop("`binary_nodes` must be a character vector.", call. = FALSE)
   }
+  if (!is.character(poisson_nodes)) {
+    stop("`poisson_nodes` must be a character vector.", call. = FALSE)
+  }
+  in_both <- intersect(binary_nodes, poisson_nodes)
+  if (length(in_both) > 0) {
+    stop("In both `binary_nodes` and `poisson_nodes`: ",
+         paste(in_both, collapse = ", "), ".", call. = FALSE)
+  }
   unknown <- setdiff(binary_nodes, names(dag))
   if (length(unknown) > 0) {
     warning("`binary_nodes` not found in DAG: ",
+            paste(unknown, collapse = ", "), call. = FALSE)
+  }
+  unknown <- setdiff(poisson_nodes, names(dag))
+  if (length(unknown) > 0) {
+    warning("`poisson_nodes` not found in DAG: ",
             paste(unknown, collapse = ", "), call. = FALSE)
   }
 
@@ -695,6 +745,19 @@ dag_to_sim_script <- function(dag,
     directed  <- all_edges[all_edges$e == "->", , drop = FALSE]
     explicit_outcomes <- setdiff(var_order, as.character(directed$v))
   }
+
+  # An outcome cannot be named as one discrete type and asked for as the other
+  clash <- intersect(explicit_outcomes, switch(outcome_type,
+                                               binary  = poisson_nodes,
+                                               poisson = binary_nodes))
+  if (length(clash) > 0) {
+    stop("`outcome_type = \"", outcome_type, "\"` conflicts with `",
+         if (outcome_type == "binary") "poisson_nodes" else "binary_nodes",
+         "`, which lists the outcome ", paste(clash, collapse = ", "), ".",
+         call. = FALSE)
+  }
+  count_nodes <- c(poisson_nodes, if (outcome_type == "poisson") explicit_outcomes)
+  warn_count_chains(dag, count_nodes, binary_nodes, coef_values)
 
   # Build script lines
   n_text <- if (n >= 10000 && n %% 1000 == 0) {
@@ -737,12 +800,16 @@ dag_to_sim_script <- function(dag,
     parents_v  <- dagitty::parents(dag, v)
     is_outcome <- v %in% explicit_outcomes
     is_binary  <- v %in% binary_nodes
+    is_count   <- v %in% count_nodes
 
     if (length(parents_v) == 0) {
       # Exogenous variable
       if (is_binary) {
         lines <- c(lines, sprintf("# Exogenous binary variable: %s", v))
         lines <- c(lines, sprintf("%s <- rbinom(n, size = 1, prob = 0.5)", v))
+      } else if (is_count) {
+        lines <- c(lines, sprintf("# Exogenous count variable: %s", v))
+        lines <- c(lines, sprintf("%s <- rpois(n, lambda = 1)", v))
       } else {
         lines <- c(lines, sprintf("# Exogenous continuous variable: %s", v))
         lines <- c(lines, sprintf("%s <- rnorm(n, mean = 0, sd = 1)", v))
@@ -754,7 +821,13 @@ dag_to_sim_script <- function(dag,
       terms <- sprintf("%s * b_%s_%s", parents_v, parents_v, v)
       lin_pred <- paste(terms, collapse = " + ")
 
-      if (is_outcome && outcome_type == "both") {
+      if (is_count) {
+        # Count outcome/mediator with a log link
+        lines <- c(lines, sprintf("# Endogenous count variable: %s (Poisson, using exp)", v))
+        lines <- c(lines, sprintf("%s <- rpois(n, lambda = exp(0.5 + %s))", v, lin_pred))
+        df_cols <- c(df_cols, sprintf("%s = %s", v, v))
+
+      } else if (is_outcome && outcome_type == "both") {
         # Provide both continuous and binary formulations
         lines <- c(lines, sprintf("# Outcome: %s (Continuous formulation)", v))
         lines <- c(lines, sprintf("%s_cont <- %s + rnorm(n, 0, 1)", v, lin_pred))
@@ -805,6 +878,36 @@ dag_to_sim_script <- function(dag,
   paste(lines, collapse = "\n")
 }
 
+# Warn when one count affects another strongly enough to make it explode (its
+# mean is exp(0.5 + effect * count + ...)). The effect on the log mean is
+# followed along direct edges and through continuous variables, whose effects
+# are linear; it stops at binary variables, which are bounded, and at other
+# counts, which are checked as causes themselves.
+warn_count_chains <- function(dag, count_nodes, binary_nodes, coef_values,
+                              threshold = 0.25) {
+  var_order <- names(sort(unlist(dagitty::topologicalOrdering(dag))))
+  large <- character(0)
+  for (cause in intersect(var_order, count_nodes)) {
+    effect <- stats::setNames(as.numeric(var_order == cause), var_order)
+    for (v in setdiff(var_order, cause)) {
+      for (p in dagitty::parents(dag, v)) {
+        effect[[v]] <- effect[[v]] + effect[[p]] * coef_values[[paste0("b_", p, "_", v)]]
+      }
+      if (v %in% count_nodes) {
+        if (effect[[v]] > threshold) large <- c(large, paste(cause, "on", v))
+        effect[[v]] <- 0
+      }
+      if (v %in% binary_nodes) effect[[v]] <- 0
+    }
+  }
+  if (length(large) > 0) {
+    warning("A count that affects another count can make it extremely large. ",
+            "Consider smaller `coefficients`, so that the effect is ", threshold,
+            " or less, for: ", paste(large, collapse = ", "), ".", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
 
 # ------------------------------------------------------------------------------
 # Function 3: Generate an R script to estimate a causal effect by G-computation
@@ -849,11 +952,17 @@ dag_to_sim_script <- function(dag,
 #' @param is_binary_outcome Logical. If `TRUE`, the outcome model is a logistic
 #'   regression (`glm()` with `family = binomial`) and predictions are on the
 #'   probability scale, so the ATE is a risk difference. If `FALSE`, the
-#'   outcome model is a linear regression (`lm()`).
+#'   outcome model is a linear regression (`lm()`), unless `outcome_type` says
+#'   otherwise. The same as `outcome_type = "binary"`.
 #' @param include_bootstrap Logical. If `TRUE`, the script also computes a
 #'   bootstrapped confidence interval with the 'boot' package.
 #' @param n_bootstrap Number of bootstrap replicates (default: 100, as in the
 #'   book).
+#' @param outcome_type One of `"continuous"`, `"binary"` or `"poisson"` (a
+#'   count). With `"poisson"`, the outcome model is a Poisson regression
+#'   (`glm()` with `family = poisson`) and predictions are mean counts, so the
+#'   ATE is a difference in mean counts. If `NULL` (the default),
+#'   `is_binary_outcome` decides between `"binary"` and `"continuous"`.
 #'
 #' @references
 #' Bendixen T, Purzycki BG (2026). *The Data Analyst's Guide to Cause and
@@ -901,6 +1010,9 @@ dag_to_sim_script <- function(dag,
 #' # Binary outcome with a bootstrapped confidence interval
 #' cat(emit_gcomputation_script(dag, is_binary_outcome = TRUE))
 #'
+#' # Count outcome: the ATE is a difference in mean counts
+#' cat(emit_gcomputation_script(dag, outcome_type = "poisson"))
+#'
 #' # --- More example DAGs ---
 #' mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"
 #' mediators_dag <- "dag { X [exposure]; Y [outcome]; X -> M1 -> Y; X -> M2 -> Y; X -> Y }"
@@ -941,24 +1053,28 @@ emit_gcomputation_script <- function(dag,
                                      outcome_column = NULL,
                                      is_binary_outcome = FALSE,
                                      include_bootstrap = TRUE,
-                                     n_bootstrap = 100) {
+                                     n_bootstrap = 100,
+                                     outcome_type = NULL) {
 
   setup <- prepare_estimation(dag, exposure, outcome, outcome_column,
-                              is_binary_outcome, include_bootstrap, n_bootstrap,
+                              is_binary_outcome, outcome_type,
+                              include_bootstrap, n_bootstrap,
                               set_label = "Adjustment Set")
   exposure       <- setup$exposure
   outcome_column <- setup$outcome_column
+  outcome_type   <- setup$outcome_type
   adj_vars       <- setup$adj_vars
 
   # Formulate regression formula
   rhs <- paste(c(exposure, adj_vars), collapse = " + ")
   formula_str <- sprintf("%s ~ %s", outcome_column, rhs)
-  predict_type <- if (is_binary_outcome) ', type = "response"' else ""
+  predict_type <- if (outcome_type == "continuous") "" else ', type = "response"'
   fit_model <- function(data_name) {
-    if (is_binary_outcome) {
-      sprintf("glm(%s, data = %s, family = binomial)", formula_str, data_name)
-    } else {
+    if (outcome_type == "continuous") {
       sprintf("lm(%s, data = %s)", formula_str, data_name)
+    } else {
+      sprintf("glm(%s, data = %s, family = %s)", formula_str, data_name,
+              if (outcome_type == "binary") "binomial" else "poisson")
     }
   }
 
@@ -1056,7 +1172,14 @@ emit_gcomputation_script <- function(dag,
 #' @param is_binary_outcome Logical. If `TRUE`, the MSM is a weighted
 #'   `glm()` with `family = quasibinomial`, so `ipw_estimate` is a marginal
 #'   log odds ratio. If `FALSE`, the MSM is a weighted `lm()`, so `ipw_estimate`
-#'   is the average treatment effect on the outcome's scale.
+#'   is the average treatment effect on the outcome's scale, unless
+#'   `outcome_type` says otherwise. The same as `outcome_type = "binary"`.
+#' @param outcome_type One of `"continuous"`, `"binary"` or `"poisson"` (a
+#'   count). With `"poisson"`, the MSM is a weighted `glm()` with
+#'   `family = quasipoisson`, so `ipw_estimate` is a marginal log rate ratio;
+#'   the script also stores the difference in mean counts as
+#'   `ipw_difference`. If `NULL` (the default), `is_binary_outcome` decides
+#'   between `"binary"` and `"continuous"`.
 #'
 #' @references
 #' Bendixen T, Purzycki BG (2026). *The Data Analyst's Guide to Cause and
@@ -1106,6 +1229,9 @@ emit_gcomputation_script <- function(dag,
 #' # Unstabilized weights, binary outcome, bootstrapped confidence interval
 #' cat(emit_ipw_script(dag, stabilized = FALSE, is_binary_outcome = TRUE))
 #'
+#' # Count outcome: a marginal log rate ratio and a difference in mean counts
+#' cat(emit_ipw_script(dag, outcome_type = "poisson"))
+#'
 #' # --- More example DAGs ---
 #' mediator_dag  <- "dag { X [exposure]; Y [outcome]; X -> M -> Y; X -> Y }"
 #' mediators_dag <- "dag { X [exposure]; Y [outcome]; X -> M1 -> Y; X -> M2 -> Y; X -> Y }"
@@ -1147,17 +1273,20 @@ emit_ipw_script <- function(dag,
                             stabilized = TRUE,
                             is_binary_outcome = FALSE,
                             include_bootstrap = TRUE,
-                            n_bootstrap = 100) {
+                            n_bootstrap = 100,
+                            outcome_type = NULL) {
 
   if (!is.logical(stabilized) || length(stabilized) != 1 || is.na(stabilized)) {
     stop("`stabilized` must be TRUE or FALSE.", call. = FALSE)
   }
 
   setup <- prepare_estimation(dag, exposure, outcome, outcome_column,
-                              is_binary_outcome, include_bootstrap, n_bootstrap,
+                              is_binary_outcome, outcome_type,
+                              include_bootstrap, n_bootstrap,
                               set_label = "Confounders to Balance")
   exposure       <- setup$exposure
   outcome_column <- setup$outcome_column
+  outcome_type   <- setup$outcome_type
   adj_vars       <- setup$adj_vars
 
   treatment_rhs <- if (length(adj_vars) > 0) paste(adj_vars, collapse = " + ") else "1"
@@ -1194,19 +1323,19 @@ emit_ipw_script <- function(dag,
   }
 
   fit_msm <- function(data_name, weight_name) {
-    if (is_binary_outcome) {
-      sprintf("glm(%s, data = %s, weights = %s, family = quasibinomial)",
-              msm_formula, data_name, weight_name)
-    } else {
+    if (outcome_type == "continuous") {
       sprintf("lm(%s, data = %s, weights = %s)", msm_formula, data_name, weight_name)
+    } else {
+      sprintf("glm(%s, data = %s, weights = %s, family = %s)",
+              msm_formula, data_name, weight_name,
+              if (outcome_type == "binary") "quasibinomial" else "quasipoisson")
     }
   }
 
-  estimate_scale <- if (is_binary_outcome) {
-    "marginal log odds ratio"
-  } else {
-    "average treatment effect"
-  }
+  estimate_scale <- switch(outcome_type,
+                           binary     = "marginal log odds ratio",
+                           poisson    = "marginal log rate ratio",
+                           continuous = "average treatment effect")
 
   lines <- c(
     "# ==========================================================================",
@@ -1233,7 +1362,14 @@ emit_ipw_script <- function(dag,
     sprintf("msm_fit <- %s", fit_msm("d", weight_var)),
     "summary(msm_fit)",
     sprintf("ipw_estimate <- coef(msm_fit)[['%s']]", exposure),
-    sprintf("cat('Estimated %s (IPW):', ipw_estimate, '\\n')", estimate_scale)
+    sprintf("cat('Estimated %s (IPW):', ipw_estimate, '\\n')", estimate_scale),
+    if (outcome_type == "poisson") c(
+      "# The same model's difference in mean counts",
+      sprintf("ipw_means <- predict(msm_fit, newdata = data.frame(%s = c(0, 1)), type = 'response')",
+              exposure),
+      "ipw_difference <- ipw_means[[2]] - ipw_means[[1]]",
+      "cat('Estimated difference in mean counts (IPW):', ipw_difference, '\\n')"
+    )
   )
 
   # Section 3.1.1: Bootstrapping IPW

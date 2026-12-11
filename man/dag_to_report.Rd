@@ -11,12 +11,13 @@ dag_to_report(
   exposure = NULL,
   outcome = NULL,
   binary_nodes = NULL,
-  outcome_type = c("continuous", "binary"),
+  outcome_type = c("continuous", "binary", "poisson"),
   n = 2000,
   seed = 16,
   include_brms = TRUE,
   brms_backend = c("cmdstanr", "stanli", "rstan"),
-  overwrite = FALSE
+  overwrite = FALSE,
+  poisson_nodes = character(0)
 )
 }
 \arguments{
@@ -44,11 +45,11 @@ marked \verb{[outcome]} in the DAG is used.}
 
 \item{binary_nodes}{Character vector of the variables to simulate as
 binary, passed to \code{\link[=dag_to_sim_script]{dag_to_sim_script()}}. If \code{NULL} (the default), only
-the exposure is binary. Use \code{character(0)} for no binary variables. An
+the exposure is binary (unless it is in \code{poisson_nodes}). Use \code{character(0)} for no binary variables. An
 outcome listed here is simulated, and analysed, as binary.}
 
-\item{outcome_type}{Either \code{"continuous"} (the default) or \code{"binary"}: how
-the outcome is simulated, passed to \code{\link[=dag_to_sim_script]{dag_to_sim_script()}}. A report
+\item{outcome_type}{One of \code{"continuous"} (the default), \code{"binary"} or
+\code{"poisson"} (a count): how the outcome is simulated, passed to \code{\link[=dag_to_sim_script]{dag_to_sim_script()}}. A report
 analyses one outcome, so \code{"both"} is not accepted; write one report for
 each outcome type instead.}
 
@@ -69,6 +70,10 @@ section is skipped with a note. Ignored when \code{include_brms = FALSE}.}
 
 \item{overwrite}{Logical. If \code{FALSE} (the default), an existing file at
 \code{report_filename} is not overwritten, and an error is given instead.}
+
+\item{poisson_nodes}{Character vector of the variables to simulate as
+counts, passed to \code{\link[=dag_to_sim_script]{dag_to_sim_script()}}. An outcome listed here is
+simulated, and analysed, as a count. None by default.}
 }
 \value{
 The path of the written report, invisibly.
@@ -89,18 +94,25 @@ with the true effect.
 By default the exposure is simulated as binary (so that inverse probability
 weighting applies) and all other variables as continuous. Every effect is
 the contrast between setting the exposure to 1 and to 0 for everyone: a
-difference in means for a continuous outcome, or a risk difference for a
-binary outcome. When the outcome and every other variable the exposure
+difference in means for a continuous outcome, a risk difference for a
+binary outcome, or a difference in mean counts for a count (Poisson)
+outcome. When the outcome and every other variable the exposure
 affects are continuous, the true total effect is the sum, over every
 directed path from the exposure to the outcome, of the product of the path
-coefficients along it. Otherwise (a binary outcome, or a binary variable
-downstream of the exposure), the report works it out by simulating the DAG
+coefficients along it. Otherwise (a binary or count outcome, or a
+binary or count variable downstream of the exposure), the report works it out by simulating the DAG
 twice, with the exposure set to 1 and then to 0 for a million units.
 
 A binary outcome is analysed with logistic models, G-computation and IPW
 estimates on the risk-difference scale, and a Bernoulli \emph{brms} model.
-Inverse probability weighting needs a binary exposure, so with a continuous
-exposure that section is left out.
+A count outcome is analysed with Poisson models (log link), with every
+estimate given as a difference in mean counts. Inverse probability
+weighting needs a binary exposure, so with a continuous or count exposure
+that section is left out.
+
+Path effects on a count multiply, so the default coefficient of 1 gives
+large counts, and an error if they are too large to model; see the section
+on count variables in \code{\link[=dag_to_sim_script]{dag_to_sim_script()}}.
 
 The report is written, not rendered. Render it with
 \code{rmarkdown::render()}, or open it in RStudio and knit it. When it is
@@ -139,6 +151,11 @@ cat(readLines(path, n = 20), sep = "\n")
 path2 <- dag_to_report(dag, binary_nodes = c("X", "Z"),
                        outcome_type = "binary",
                        report_filename = file.path(tempdir(), "binary.Rmd"))
+
+# A count outcome, with smaller coefficients to keep the counts realistic
+path3 <- dag_to_report(dag, outcome_type = "poisson",
+                       coefficients = list(b_X_Y = 0.5, b_Z_Y = 0.3),
+                       report_filename = file.path(tempdir(), "count.Rmd"))
 
 \dontrun{
 # Default file name, dag_<date>_<time>.Rmd, in the working directory

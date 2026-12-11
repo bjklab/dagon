@@ -17,18 +17,25 @@
 #' By default the exposure is simulated as binary (so that inverse probability
 #' weighting applies) and all other variables as continuous. Every effect is
 #' the contrast between setting the exposure to 1 and to 0 for everyone: a
-#' difference in means for a continuous outcome, or a risk difference for a
-#' binary outcome. When the outcome and every other variable the exposure
+#' difference in means for a continuous outcome, a risk difference for a
+#' binary outcome, or a difference in mean counts for a count (Poisson)
+#' outcome. When the outcome and every other variable the exposure
 #' affects are continuous, the true total effect is the sum, over every
 #' directed path from the exposure to the outcome, of the product of the path
-#' coefficients along it. Otherwise (a binary outcome, or a binary variable
-#' downstream of the exposure), the report works it out by simulating the DAG
+#' coefficients along it. Otherwise (a binary or count outcome, or a
+#' binary or count variable downstream of the exposure), the report works it out by simulating the DAG
 #' twice, with the exposure set to 1 and then to 0 for a million units.
 #'
 #' A binary outcome is analysed with logistic models, G-computation and IPW
 #' estimates on the risk-difference scale, and a Bernoulli *brms* model.
-#' Inverse probability weighting needs a binary exposure, so with a continuous
-#' exposure that section is left out.
+#' A count outcome is analysed with Poisson models (log link), with every
+#' estimate given as a difference in mean counts. Inverse probability
+#' weighting needs a binary exposure, so with a continuous or count exposure
+#' that section is left out.
+#'
+#' Path effects on a count multiply, so the default coefficient of 1 gives
+#' large counts, and an error if they are too large to model; see the section
+#' on count variables in [dag_to_sim_script()].
 #'
 #' The report is written, not rendered. Render it with
 #' `rmarkdown::render()`, or open it in RStudio and knit it. When it is
@@ -64,10 +71,10 @@
 #'   marked `[outcome]` in the DAG is used.
 #' @param binary_nodes Character vector of the variables to simulate as
 #'   binary, passed to [dag_to_sim_script()]. If `NULL` (the default), only
-#'   the exposure is binary. Use `character(0)` for no binary variables. An
+#'   the exposure is binary (unless it is in `poisson_nodes`). Use `character(0)` for no binary variables. An
 #'   outcome listed here is simulated, and analysed, as binary.
-#' @param outcome_type Either `"continuous"` (the default) or `"binary"`: how
-#'   the outcome is simulated, passed to [dag_to_sim_script()]. A report
+#' @param outcome_type One of `"continuous"` (the default), `"binary"` or
+#'   `"poisson"` (a count): how the outcome is simulated, passed to [dag_to_sim_script()]. A report
 #'   analyses one outcome, so `"both"` is not accepted; write one report for
 #'   each outcome type instead.
 #' @param n Sample size for the simulated data (default: 2000).
@@ -83,6 +90,9 @@
 #'   section is skipped with a note. Ignored when `include_brms = FALSE`.
 #' @param overwrite Logical. If `FALSE` (the default), an existing file at
 #'   `report_filename` is not overwritten, and an error is given instead.
+#' @param poisson_nodes Character vector of the variables to simulate as
+#'   counts, passed to [dag_to_sim_script()]. An outcome listed here is
+#'   simulated, and analysed, as a count. None by default.
 #'
 #' @return The path of the written report, invisibly.
 #'
@@ -113,6 +123,11 @@
 #'                        outcome_type = "binary",
 #'                        report_filename = file.path(tempdir(), "binary.Rmd"))
 #'
+#' # A count outcome, with smaller coefficients to keep the counts realistic
+#' path3 <- dag_to_report(dag, outcome_type = "poisson",
+#'                        coefficients = list(b_X_Y = 0.5, b_Z_Y = 0.3),
+#'                        report_filename = file.path(tempdir(), "count.Rmd"))
+#'
 #' \dontrun{
 #' # Default file name, dag_<date>_<time>.Rmd, in the working directory
 #' dag_to_report(dag)
@@ -132,12 +147,13 @@ dag_to_report <- function(dag,
                           exposure = NULL,
                           outcome = NULL,
                           binary_nodes = NULL,
-                          outcome_type = c("continuous", "binary"),
+                          outcome_type = c("continuous", "binary", "poisson"),
                           n = 2000,
                           seed = 16,
                           include_brms = TRUE,
                           brms_backend = c("cmdstanr", "stanli", "rstan"),
-                          overwrite = FALSE) {
+                          overwrite = FALSE,
+                          poisson_nodes = character(0)) {
 
   dag <- as_dagitty(dag)
 
@@ -177,7 +193,11 @@ dag_to_report <- function(dag,
   dagitty::exposures(dag) <- exposure
   dagitty::outcomes(dag)  <- outcome
 
-  if (is.null(binary_nodes)) binary_nodes <- exposure
+  if (!is.character(poisson_nodes) || anyNA(poisson_nodes)) {
+    stop("`poisson_nodes` must be a character vector.", call. = FALSE)
+  }
+  poisson_nodes <- unique(poisson_nodes)
+  if (is.null(binary_nodes)) binary_nodes <- setdiff(exposure, poisson_nodes)
   if (!is.character(binary_nodes) || anyNA(binary_nodes)) {
     stop("`binary_nodes` must be a character vector, or `NULL` for a binary ",
          "exposure only.", call. = FALSE)
@@ -185,24 +205,31 @@ dag_to_report <- function(dag,
   binary_nodes <- unique(binary_nodes)
   if (identical(outcome_type, "both")) {
     stop("`outcome_type = \"both\"` is not supported: a report analyses one ",
-         "outcome. Use \"continuous\" or \"binary\", or write one report for ",
-         "each.", call. = FALSE)
+         "outcome. Use \"continuous\", \"binary\" or \"poisson\", or write one ",
+         "report for each.", call. = FALSE)
   }
   outcome_type <- match.arg(outcome_type)
 
   # Check the simulation settings and coefficients now, so mistakes are caught
   # before the report is written rather than when it is rendered
-  invisible(dag_to_sim_script(dag, n = n, seed = seed, binary_nodes = binary_nodes,
-                              outcome_type = outcome_type,
-                              coefficients = coefficients))
+  sim_code <- dag_to_sim_script(dag, n = n, seed = seed, binary_nodes = binary_nodes,
+                                outcome_type = outcome_type,
+                                coefficients = coefficients,
+                                poisson_nodes = poisson_nodes)
+  check_count_size(sim_code, unique(c(poisson_nodes,
+                                      if (outcome_type == "poisson") outcome)))
 
   # How the exposure and outcome are simulated decides how they are analysed.
-  # An outcome in `binary_nodes` is simulated as binary whatever `outcome_type`
-  # says (see dag_to_sim_script()).
-  binary_exposure <- exposure %in% binary_nodes
-  binary_outcome  <- outcome_type == "binary" || outcome %in% binary_nodes
+  # An outcome in `binary_nodes` or `poisson_nodes` is simulated as that type
+  # when `outcome_type` is "continuous" (see dag_to_sim_script()).
+  node_type <- function(node) {
+    if (node %in% binary_nodes) "binary" else if (node %in% poisson_nodes) "poisson" else "continuous"
+  }
+  exposure_type <- node_type(exposure)
+  analysis_type <- if (outcome_type == "continuous") node_type(outcome) else outcome_type
   downstream <- setdiff(dagitty::descendants(dag, exposure), exposure)
-  linear_effect <- !binary_outcome && !any(downstream %in% binary_nodes)
+  linear_effect <- analysis_type == "continuous" &&
+    !any(downstream %in% c(binary_nodes, poisson_nodes))
 
   if (file.exists(report_filename) && !overwrite) {
     stop("`report_filename` already exists: ", report_filename,
@@ -223,9 +250,10 @@ dag_to_report <- function(dag,
     dag_text     = as.character(dag),
     coef_text    = coefficients_code(coefficients),
     binary_text  = paste(deparse(binary_nodes), collapse = ""),
+    poisson_text = paste(deparse(poisson_nodes), collapse = ""),
     outcome_type = outcome_type,
-    binary_exposure = binary_exposure,
-    binary_outcome  = binary_outcome,
+    exposure_type = exposure_type,
+    analysis_type = analysis_type,
     linear_effect   = linear_effect,
     exposure     = exposure,
     outcome      = outcome,
@@ -244,6 +272,32 @@ dag_to_report <- function(dag,
   message("Report written to ", report_filename, ". Render it with ",
           "rmarkdown::render(\"", report_filename, "\").")
   invisible(report_filename)
+}
+
+
+# Stop if the simulated counts are too large to be stored as integers, which
+# the report's models need. Runs the simulation script, leaving the session's
+# random number stream as it was.
+check_count_size <- function(sim_code, count_nodes) {
+  if (length(count_nodes) == 0) return(invisible(NULL))
+  old_seed <- get0(".Random.seed", envir = globalenv(), inherits = FALSE)
+  on.exit(if (is.null(old_seed)) {
+    rm(".Random.seed", envir = globalenv())
+  } else {
+    assign(".Random.seed", old_seed, envir = globalenv())
+  })
+  env <- new.env()
+  suppressWarnings(eval(parse(text = sim_code), envir = env))
+  too_large <- vapply(env$d[intersect(count_nodes, names(env$d))], function(x) {
+    anyNA(x) || max(x) > .Machine$integer.max
+  }, logical(1))
+  if (any(too_large)) {
+    stop("The simulated counts are too large to analyse, for: ",
+         paste(names(too_large)[too_large], collapse = ", "),
+         ". Effects on a count multiply, so set smaller `coefficients` on the ",
+         "paths that lead to it.", call. = FALSE)
+  }
+  invisible(NULL)
 }
 
 
@@ -269,8 +323,9 @@ dag_string_code <- function(dag_text) {
 
 
 # The text of the report, one element per line
-report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
-                         binary_exposure, binary_outcome, linear_effect,
+report_lines <- function(dag_text, coef_text, binary_text, poisson_text,
+                         outcome_type, exposure_type, analysis_type,
+                         linear_effect,
                          exposure, outcome, n, seed, identifiable, has_latent,
                          fits_dir, outputs_dir, include_brms, brms_backend,
                          created) {
@@ -279,17 +334,34 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     c(sprintf("```{r %s%s}", label, options), code, "```", "")
   }
 
-  scale <- if (binary_outcome) "risk difference" else "difference in means"
-  scale_text <- if (binary_outcome) {
+  # `analysis_type` is how the outcome is simulated, and so analysed
+  binary_exposure <- exposure_type == "binary"
+  binary_outcome  <- analysis_type == "binary"
+  count_outcome   <- analysis_type == "poisson"
+
+  scale <- switch(analysis_type,
+                  binary     = "risk difference",
+                  poisson    = "difference in mean counts",
+                  continuous = "difference in means")
+  unit_change <- switch(exposure_type,
+                        binary     = "",
+                        poisson    = " (for a count exposure, the effect of a first unit)",
+                        continuous = " (for a continuous exposure, the effect of a one-unit change from 0)")
+  scale_text <- if (count_outcome) {
+    c("The outcome is a count, so each effect is a **difference in mean counts**:",
+      sprintf("the mean of %s when everyone has %s = 1, minus the mean when everyone", outcome, exposure),
+      sprintf("has %s = 0%s.", exposure, unit_change))
+  } else if (binary_outcome) {
     c(sprintf("The outcome is binary, so each effect is a **risk difference**: the"),
       sprintf("probability that %s = 1 when everyone has %s = 1, minus the", outcome, exposure),
       sprintf("probability when everyone has %s = 0.", exposure))
   } else {
     c(sprintf("The outcome is continuous, so each effect is a **difference in means**:"),
       sprintf("the mean of %s when everyone has %s = 1, minus the mean when everyone", outcome, exposure),
-      sprintf("has %s = 0%s.", exposure,
-              if (binary_exposure) "" else " (for a continuous exposure, the effect of a one-unit change from 0)"))
+      sprintf("has %s = 0%s.", exposure, unit_change))
   }
+
+  has_counts <- count_outcome || poisson_text != "character(0)"
 
   identifiable_text <- if (identifiable) {
     c("The adjustment set below is the first minimal adjustment set that",
@@ -326,8 +398,8 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     ))
   ) else c(
     "The outcome, or a variable between the exposure and the outcome, is",
-    "binary, so the effect is not a simple product of path coefficients. The",
-    "true effect is found by simulating the DAG twice for a million units:",
+    "binary or a count, so the effect is not a simple product of path",
+    "coefficients. The true effect is found by simulating the DAG twice for a million units:",
     "once with the exposure set to 1 for everyone, and once set to 0. Both",
     "runs use the same seed, so they share their random noise, and the",
     "difference between them is the effect of the exposure alone. Because the",
@@ -336,16 +408,23 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     "",
     chunk("true-effect", c(
       "simulate_intervention <- function(value, n_units = 1e6) {",
-      "  code <- dag_to_sim_script(dag, n = n_units, seed = seed,",
-      "                            binary_nodes = binary_nodes,",
-      "                            outcome_type = outcome_type,",
-      "                            coefficients = coefficients)",
+      "  # (any warnings were shown when the data were simulated above)",
+      "  code <- suppressWarnings(",
+      "    dag_to_sim_script(dag, n = n_units, seed = seed,",
+      "                      binary_nodes = binary_nodes,",
+      "                      poisson_nodes = poisson_nodes,",
+      "                      outcome_type = outcome_type,",
+      "                      coefficients = coefficients))",
       "  # Set the exposure to `value` right after it is simulated, so the rest",
       "  # of the script draws the same random numbers as the other run",
       "  lines <- strsplit(code, \"\\n\", fixed = TRUE)[[1]]",
       "  i <- which(startsWith(lines, paste0(exposure, \" <- \")))[1]",
       "  lines <- append(lines, paste0(exposure, \"[] <- \", value), after = i)",
       "  env <- new.env()",
+      if (has_counts) c(
+        "  # rpois() uses more random numbers for some means than others, so draw",
+        "  # counts from one uniform each to keep the two runs' noise the same",
+        "  env$rpois <- function(n, lambda) qpois(runif(n), lambda)"),
       "  eval(parse(text = lines), envir = env)",
       "  mean(env$d[[outcome]])",
       "}",
@@ -356,6 +435,8 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
 
   model_code <- if (binary_outcome) {
     "fit_model <- function(f) glm(f, data = d, family = binomial)"
+  } else if (count_outcome) {
+    "fit_model <- function(f) glm(f, data = d, family = poisson)"
   } else {
     "fit_model <- function(f) lm(f, data = d)"
   }
@@ -369,10 +450,14 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     if (binary_outcome) c(
       "With a binary outcome its coefficient is a marginal log odds ratio, so",
       "the model's predictions are also turned into a risk difference."),
+    if (count_outcome) c(
+      "With a count outcome its coefficient is a marginal log rate ratio, so the",
+      "script also turns the model's predictions into a difference in mean",
+      "counts, `ipw_difference`."),
     "",
     chunk("ipw", c(
-      sprintf("ipw_code <- emit_ipw_script(dag, is_binary_outcome = %s, n_bootstrap = 200)",
-              binary_outcome),
+      sprintf("ipw_code <- emit_ipw_script(dag, outcome_type = \"%s\", n_bootstrap = 200)",
+              analysis_type),
       "cat(ipw_code)",
       "eval(parse(text = ipw_code))",
       if (binary_outcome) c(
@@ -381,18 +466,28 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
         "ipw_effect <- diff(predict(msm_fit, type = \"response\",",
         "                           newdata = setNames(data.frame(c(0, 1)), exposure)))",
         "ipw_effect"
-      ) else "ipw_effect <- ipw_estimate"
+      ) else if (count_outcome) {
+        "ipw_effect <- ipw_difference"
+      } else "ipw_effect <- ipw_estimate"
     ))
   ) else c(
     "## Inverse probability weighting",
     "",
     "Inverse probability weighting needs a binary exposure. The exposure is",
-    "continuous here, so this section is left out. Add the exposure to",
-    "`binary_nodes` to include it.",
+    sprintf("%s here, so this section is left out. Write the report with the",
+            if (exposure_type == "poisson") "a count" else "continuous"),
+    "exposure in `binary_nodes` to include it.",
     ""
   )
 
-  brms_family <- if (binary_outcome) ", family = brms::bernoulli()" else ""
+  brms_family <- switch(analysis_type,
+                        binary     = ", family = brms::bernoulli()",
+                        poisson    = ", family = poisson()",
+                        continuous = "")
+  brms_family_text <- switch(analysis_type,
+                             binary     = " (Bernoulli models, with a logit link)",
+                             poisson    = " (Poisson models, with a log link)",
+                             continuous = "")
 
   c(
     "---",
@@ -505,14 +600,18 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     "- `coefficients`: `NULL` for the default of 1 on every path, or a named",
     "  list. Names are coefficient names (`b_X_Y`) or paths (`\"X -> Y\"`), and",
     "  paths not listed stay at 1.",
-    "- `binary_nodes`: the variables simulated as binary, with `plogis()`. All",
-    "  other variables are continuous, with Gaussian noise.",
-    "- `outcome_type`: `\"continuous\"` or `\"binary\"`. An outcome listed in",
-    "  `binary_nodes` is binary either way.",
+    "- `binary_nodes`: the variables simulated as binary, with `plogis()`.",
+    "- `poisson_nodes`: the variables simulated as counts, from a Poisson",
+    "  distribution with a log link. All other variables are continuous, with",
+    "  Gaussian noise.",
+    "- `outcome_type`: `\"continuous\"`, `\"binary\"` or `\"poisson\"` (a count). A",
+    "  `\"continuous\"` outcome listed in `binary_nodes` or `poisson_nodes` is",
+    "  simulated as that type instead.",
     "",
     chunk("settings", c(
       coef_text,
       paste0("binary_nodes <- ", binary_text),
+      paste0("poisson_nodes <- ", poisson_text),
       sprintf("outcome_type <- \"%s\"", outcome_type),
       sprintf("seed <- %s", format(seed, scientific = FALSE))
     )),
@@ -520,6 +619,7 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
       sprintf("sim_code <- dag_to_sim_script(dag, n = %s, seed = seed,",
               format(n, scientific = FALSE)),
       "                              binary_nodes = binary_nodes,",
+      "                              poisson_nodes = poisson_nodes,",
       "                              outcome_type = outcome_type,",
       "                              coefficients = coefficients)",
       "cat(sim_code)",
@@ -537,6 +637,12 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     if (binary_outcome) c(
       "Both are logistic regressions, whose coefficients are conditional log",
       "odds ratios."),
+    if (count_outcome) c(
+      "Both are Poisson regressions, whose coefficients are conditional log rate",
+      "ratios. A Poisson model takes the variance to equal the mean. When the",
+      "outcome has causes or mediators that the model leaves out, its variance",
+      "is larger, and the model's standard errors (and, below, the Bayesian",
+      "intervals) are too narrow; the bootstrapped intervals allow for this."),
     "Each model's effect is put on the",
     sprintf("%s scale by predicting every unit's outcome with the", scale),
     "exposure set to 1 and to 0, and averaging the difference.",
@@ -565,8 +671,8 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     "to 0, and averages the difference, with a bootstrapped confidence interval.",
     "",
     chunk("gcomp", c(
-      sprintf("gcomp_code <- emit_gcomputation_script(dag, is_binary_outcome = %s,",
-              binary_outcome),
+      sprintf("gcomp_code <- emit_gcomputation_script(dag, outcome_type = \"%s\",",
+              analysis_type),
       "                                       n_bootstrap = 200)",
       "cat(gcomp_code)",
       "eval(parse(text = gcomp_code))"
@@ -576,7 +682,7 @@ report_lines <- function(dag_text, coef_text, binary_text, outcome_type,
     "# 6. Bayesian estimation with brms",
     "",
     sprintf("The unadjusted and adjusted models are fitted with *brms*%s, with a",
-            if (binary_outcome) " (Bernoulli models, with a logit link)" else ""),
+            brms_family_text),
     "weakly informative `normal(0, 5)` prior on the regression coefficients,",
     "using the Stan backend set by `brms_backend` at the top of the report.",
     sprintf("Each fit is saved in `%s/` and reloaded when the report is", fits_dir),

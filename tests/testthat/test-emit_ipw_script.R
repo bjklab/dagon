@@ -106,3 +106,19 @@ test_that("invalid arguments are rejected", {
                "is_binary_outcome")
   expect_error(emit_ipw_script(confounded_dag, n_bootstrap = 1.5), "n_bootstrap")
 })
+
+test_that("a count outcome gives a log rate ratio and a difference in mean counts", {
+  s <- emit_ipw_script(confounded_dag, outcome_type = "poisson", n_bootstrap = 20)
+  expect_match(s, "weights = sw, family = quasipoisson)", fixed = TRUE)
+  expect_match(s, "marginal log rate ratio", fixed = TRUE)
+  env <- simulate(confounded_dag, n = 10000, seed = 1, binary_nodes = "X",
+                  outcome_type = "poisson",
+                  coefficients = list(b_X_Y = 0.5, b_Z_Y = 0.3))
+  expect_no_warning(run_in(s, env))
+  truth <- (exp(1) - exp(0.5)) * exp(0.3^2 / 2)
+  expect_lt(abs(env$ipw_estimate - 0.5), 0.06)
+  expect_lt(abs(env$ipw_difference - truth), 0.15)
+
+  expect_identical(emit_ipw_script(confounded_dag, outcome_type = "binary"),
+                   emit_ipw_script(confounded_dag, is_binary_outcome = TRUE))
+})

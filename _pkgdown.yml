@@ -57,3 +57,10 @@ articles:
       - classic-collider
       - classic-m-bias
       - classic-mundlak
+  - title: Data Types
+    navbar: Data Types
+    desc: >
+      What changes, and what does not, when the variables in a DAG are
+      continuous, binary or counts.
+    contents:
+      - data-types
